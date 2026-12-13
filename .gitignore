@@ -1,0 +1,16 @@
+AGENTS.md
+
+# Flutter
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+coverage/
+
+# IDE
+.idea/
+*.iml
+
+# Fichiers temporaires
+*.swp
+*~
+*.log
