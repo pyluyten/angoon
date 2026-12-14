@@ -20,6 +20,51 @@ welcome, angoon.
 
 ## Laboratoire Flutter Linux
 
+### Arch Linux
+
+Le dépôt Angoon suffit. Le lanceur utilise les outils du système sans Nix,
+sans flake parent et sans SDK Android. Depuis la racine du dépôt, sur un
+système Arch à jour, installer Make si nécessaire puis les dépendances.
+
+```sh
+sudo pacman -S --needed make
+make arch-deps
+```
+
+La cible `arch-deps` appelle explicitement sudo et pacman. Si Rust est déjà
+géré par rustup, utiliser `make arch-deps RUST_PACKAGE=rustup` et vérifier
+qu’une chaîne stable est active avec `rustup show`.
+
+Installer le [SDK Flutter stable](https://docs.flutter.dev/install/manual)
+dans un dossier accessible en écriture et ajouter son dossier `bin` au PATH.
+Le projet demande Dart 3.14 ou supérieur dans la série 3.x. La version testée
+sur NixOS est Flutter 3.50.1. Pour un SDK extrait dans `~/develop/flutter`,
+ajouter la première ligne au fichier de démarrage du shell.
+
+```sh
+export PATH="$HOME/develop/flutter/bin:$PATH"
+make doctor
+make build
+make check
+make demo
+```
+
+Vérifier la ligne Linux de [Flutter Doctor](https://docs.flutter.dev/platform-integration/linux/setup).
+Les avertissements Android n’empêchent pas de développer pour Linux.
+Le binaire debug x86-64 se trouve dans `build/linux/x64/debug/bundle/angoon`.
+Garder le dossier `bundle` complet si on déplace le binaire.
+
+`make run` lance le profil persistant et `make demo` lance le serveur
+temporaire. Les commandes `./tool/lab` et `./tool/lab demo` fonctionnent
+aussi directement. Exécuter le laboratoire et les tests avec un compte
+utilisateur ordinaire. Le service SSH du système peut rester désactivé.
+
+`make check` regroupe l’analyse, les tests Flutter avec le pont Rust,
+le test SSH local et le test du trousseau isolé. Pour les lancer séparément,
+utiliser `make analyze`, `make test`, `make test-ssh` et `make test-keyring`.
+
+### NixOS
+
 Depuis `~/androidshell/angoon`, avec le flake et son verrou dans le dossier
 parent, lancer l’une de ces commandes.
 
@@ -29,7 +74,11 @@ parent, lancer l’une de ces commandes.
 ./tool/lab bash       # Ouvrir le shell Nix du projet
 ```
 
-Le lanceur copie uniquement `../flake.nix` et `../flake.lock` dans un dossier
+Pour utiliser les mêmes cibles Make dans le shell Nix, lancer par exemple
+`./tool/lab make check`. La variable `ANGOON_LAB_MODE` accepte `auto`
+(par défaut), `native` ou `nix` pour forcer le choix du lanceur.
+
+En mode Nix, le lanceur copie uniquement `../flake.nix` et `../flake.lock` dans un dossier
 temporaire pour que Nix évite de parcourir les sorties de compilation.
 Dans le shell, la commande équivalente pour le profil persistant est
 `flutter run -d linux`. La première compilation construit aussi les bibliothèques

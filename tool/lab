@@ -4,9 +4,28 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ $# == 0 ]]; then set -- flutter run -d linux; fi
 if [[ $1 == demo ]]; then shift; set -- bash tool/demo.sh "$@"; fi
-if [[ -n ${IN_NIX_SHELL:-} ]] && command -v flutter >/dev/null && command -v secret-tool >/dev/null && pkg-config --exists gtk+-3.0 sysprof-capture-4; then
-  exec "$@"
+# Arch and other conventional Linux installations use the local SDK.
+mode=${ANGOON_LAB_MODE:-auto}
+if [[ $mode == auto ]]; then
+  if [[ -e /etc/NIXOS ]]; then mode=nix; else mode=native; fi
 fi
+case "$mode" in
+  native)
+    # Some Git packages put git-upload-pack outside the standard PATH.
+    if command -v git >/dev/null; then export PATH="$PATH:$(git --exec-path)"; fi
+    if ! command -v "$1" >/dev/null; then
+      echo "Commande introuvable ($1). Consulte la section Arch Linux du README." >&2
+      exit 127
+    fi
+    exec "$@"
+    ;;
+  nix)
+    if [[ -n ${IN_NIX_SHELL:-} ]] && command -v flutter >/dev/null && command -v secret-tool >/dev/null && pkg-config --exists gtk+-3.0 sysprof-capture-4; then
+      exec "$@"
+    fi
+    ;;
+  *) echo "ANGOON_LAB_MODE accepte auto, native ou nix." >&2; exit 2 ;;
+esac
 dir=$(mktemp -d)
 trap 'rm -f "$dir/flake.nix" "$dir/flake.lock"; rmdir "$dir"' EXIT
 cp ../flake.nix ../flake.lock "$dir/"
