@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show ExternalLibrary;
 
 import 'native/api/git.dart' as rust;
 import 'native/frb_generated.dart';
@@ -31,32 +33,55 @@ abstract interface class GitEngine {
   Future<Directory?> notebook();
 }
 
-class AndroidGitEngine implements GitEngine {
-  static const storage = MethodChannel('angoon/storage');
-  static final Future<void> _native = RustLib.init();
+class AndroidGitEngine extends NativeGitEngine {
+  @override
+  Future<Directory?> notebook() async =>
+      Platform.isAndroid ? super.notebook() : null;
 
-  Future<String> get _root async =>
+  static const storage = MethodChannel('angoon/storage');
+
+  @override
+  Future<String> get root async =>
       (await storage.invokeMethod<String>('root'))!;
 
   @override
-  Future<Directory?> notebook() async {
-    if (!Platform.isAndroid) return null;
-    final directory = Directory('${await _root}/notes');
-    return await directory.exists() ? directory : null;
-  }
+  Future<String?> publicKey() => storage.invokeMethod<String>('public');
 
   @override
-  Future<String?> publicKey() => storage.invokeMethod<String>('public');
+  Future<void> storeIdentity(String publicLine, Uint8List bytes) => storage
+      .invokeMethod<void>('create', {'public': publicLine, 'secret': bytes});
+
+  @override
+  Future<Uint8List> unlock() async =>
+      (await storage.invokeMethod<Uint8List>('unlock'))!;
+}
+
+abstract class NativeGitEngine implements GitEngine {
+  // Always load the bundled library, even when launched from a source checkout.
+  static final Future<void> _native = RustLib.init(
+    externalLibrary: Platform.isLinux
+        ? ExternalLibrary.open(
+            '${File(Platform.resolvedExecutable).parent.path}/lib/libangoon_git.so',
+          )
+        : null,
+  );
+
+  Future<String> get root;
+  Future<void> storeIdentity(String publicLine, Uint8List bytes);
+  Future<Uint8List> unlock();
+
+  @override
+  Future<Directory?> notebook() async {
+    final directory = Directory('${await root}/notes');
+    return await directory.exists() ? directory : null;
+  }
 
   @override
   Future<String> createKey() async {
     await _native;
     final key = await rust.generateIdentity();
     try {
-      await storage.invokeMethod<void>('create', {
-        'public': key.publicLine,
-        'secret': key.secret,
-      });
+      await storeIdentity(key.publicLine, key.secret);
       return key.publicLine;
     } finally {
       clearKeyBytes(key.secret);
@@ -70,11 +95,11 @@ class AndroidGitEngine implements GitEngine {
     String? approved,
   }) async {
     await _native;
-    final root = await _root;
-    final secret = (await storage.invokeMethod<Uint8List>('unlock'))!;
+    final path = await root;
+    final secret = await unlock();
     try {
       final result = await rust.cloneNotes(
-        root: root,
+        root: path,
         address: address,
         branch: branch,
         secret: secret,

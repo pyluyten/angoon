@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Keep the Flutter and Cargo build trees out of the parent flake's source.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ $# == 0 ]]; then set -- flutter run -d linux; fi
+if [[ $1 == demo ]]; then shift; set -- bash tool/demo.sh "$@"; fi
+if [[ -n ${IN_NIX_SHELL:-} ]] && command -v flutter >/dev/null && command -v secret-tool >/dev/null && pkg-config --exists gtk+-3.0 sysprof-capture-4; then
+  exec "$@"
+fi
+dir=$(mktemp -d)
+trap 'rm -f "$dir/flake.nix" "$dir/flake.lock"; rmdir "$dir"' EXIT
+cp ../flake.nix ../flake.lock "$dir/"
+nix develop "$dir" --no-write-lock-file -c "$@"

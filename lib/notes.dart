@@ -1,28 +1,26 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
 class Note {
   final String filename;
   final String title;
-  final String body;
+  final String markdown;
+  final int _bodyStart;
+  String get body => markdown.substring(_bodyStart).trim();
 
-  const Note(this.filename, this.title, this.body);
+  const Note(this.filename, this.title, this.markdown, [this._bodyStart = 0]);
 
   factory Note.parse(String filename, String markdown) {
-    final lines = markdown.trim().split('\n');
-    final heading = lines.first.trim();
-    if (heading.startsWith('# ')) {
-      return Note(
-        filename,
-        heading.substring(2).trim(),
-        lines.skip(1).join('\n').trim(),
-      );
+    final heading = RegExp(r'^\s*# ([^\r\n]+)').firstMatch(markdown);
+    if (heading != null) {
+      return Note(filename, heading[1]!.trim(), markdown, heading.end);
     }
     return Note(
       filename,
-      filename.replaceFirst(RegExp(r'\.md$'), ''),
-      markdown.trim(),
+      filename.replaceFirst(RegExp(r'\.md$', caseSensitive: false), ''),
+      markdown,
     );
   }
 
@@ -30,7 +28,7 @@ class Note {
     final term = query.trim().toLowerCase();
     return [
       title,
-      body,
+      markdown,
       filename,
     ].any((field) => field.toLowerCase().contains(term));
   }
@@ -51,27 +49,36 @@ Future<List<Note>> loadDemoNotes() async {
     ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
 }
 
-Future<List<Note>> loadRepositoryNotes(Directory root) async {
+Future<List<Note>> loadRepositoryNotes(
+  Directory root, {
+  bool skipHidden = false,
+}) => Isolate.run(() => _readNotes(root, skipHidden));
+
+// Traverse away from the UI isolate. A selected folder may contain many
+// unrelated files, especially when testing with a project checkout.
+List<Note> _readNotes(Directory root, bool skipHidden) {
   final notes = <Note>[];
-  Future<void> visit(Directory folder) async {
-    await for (final entity in folder.list(followLinks: false)) {
-      if (entity.uri.pathSegments
-              .where((part) => part.isNotEmpty)
-              .last
-              .toLowerCase() ==
-          '.git') {
+  final folders = [root];
+  final offset = root.path.length + (root.path.endsWith('/') ? 0 : 1);
+  while (folders.isNotEmpty) {
+    final folder = folders.removeLast();
+    for (final entity in folder.listSync(followLinks: false)) {
+      final name = entity.path.substring(entity.path.lastIndexOf('/') + 1);
+      if (name.toLowerCase() == '.git' ||
+          (skipHidden && name.startsWith('.'))) {
         continue;
       }
       if (entity is Directory) {
-        await visit(entity);
-      } else if (entity is File && entity.path.toLowerCase().endsWith('.md')) {
-        final relative = entity.path.substring(root.path.length + 1);
-        notes.add(Note.parse(relative, await entity.readAsString()));
+        folders.add(entity);
+      } else if (entity is File &&
+          name.toLowerCase().endsWith('.md') &&
+          entity.statSync().type == FileSystemEntityType.file) {
+        notes.add(
+          Note.parse(entity.path.substring(offset), entity.readAsStringSync()),
+        );
       }
     }
   }
-
-  await visit(root);
   return notes
     ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
 }

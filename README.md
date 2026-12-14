@@ -18,12 +18,110 @@ welcome, angoon.
 
 
 
-# notes
+## Laboratoire Flutter Linux
+
+Depuis `~/androidshell/angoon`, avec le flake et son verrou dans le dossier
+parent, lancer l’une de ces commandes.
 
 ```sh
-flutter pub get
+./tool/lab demo       # Essayer un vrai clone SSH sur la boucle locale
+./tool/lab            # Utiliser le profil Linux persistant
+./tool/lab bash       # Ouvrir le shell Nix du projet
+```
+
+Le lanceur copie uniquement `../flake.nix` et `../flake.lock` dans un dossier
+temporaire pour que Nix évite de parcourir les sorties de compilation.
+Dans le shell, la commande équivalente pour le profil persistant est
+`flutter run -d linux`. La première compilation construit aussi les bibliothèques
+natives. Conserver la session ouverte pour profiter du rechargement à chaud.
+
+### Premier essai sans compte
+
+1. Lancer `./tool/lab demo`. Le terminal affiche une empreinte SHA-256.
+2. Cliquer sur **Cloner**, puis sur **Générer une clé Ed25519**.
+   Le serveur de test autorise la clé publique. L’adresse est préremplie.
+3. Cliquer sur **Cloner**, comparer les deux empreintes et confirmer si
+   elles correspondent. Le carnet de six notes contient une page d’accueil.
+4. Appuyer sur `q` dans le terminal. Le script arrête le serveur et supprime
+   son dépôt, le profil et le clone temporaires. Relancer pour recommencer.
+
+Le serveur écoute uniquement sur `127.0.0.1` et autorise la lecture du seul
+dépôt fictif. La clé privée du client reste en mémoire. Éviter la commande
+de détachement `d` pendant cette démonstration, car la fin de la commande
+Flutter entraîne le nettoyage de la session.
+
+### Utilisation sur le bureau
+
+| Action | Raccourci |
+| --- | --- |
+| Rechercher dans les titres, le contenu et les chemins | Ctrl+F |
+| Ouvrir un dossier de fichiers Markdown | Ctrl+O |
+| Relire les fichiers du disque | F5 |
+| Effacer le filtre ou revenir à la liste en fenêtre étroite | Échap |
+| Recharger le code Dart dans le terminal Flutter | r |
+| Redémarrer la partie Dart | R |
+| Arrêter l’application | q |
+
+Le bouton en forme de téléphone ouvre **Aperçu mobile**. Il utilise la liste
+et le lecteur Flutter d’Android avec les notes du carnet courant. On peut
+naviguer, chercher et basculer du thème clair au thème sombre sans perdre
+le filtre du bureau. La fenêtre ne reproduit ni les services Android ni
+les gestes système. Vérifier ces aspects sur le Pixel ou dans l’émulateur.
+
+Le menu **Carnets** permet de revenir aux exemples ou au clone.
+Un dossier ouvert manuellement reste en lecture seule. La recherche descend
+dans les sous-dossiers en ignorant les liens symboliques et les entrées
+cachées. Choisir un dossier de notes dédié. Pour l’ouvrir directement,
+utiliser `ANGOON_NOTES_DIR="$HOME/mes-notes" ./tool/lab`.
+Les boutons du lecteur affichent le rendu ou la source et copient le Markdown.
+F5 relit le disque sans contacter le serveur.
+
+### Essai avec un hébergeur
+
+En mode persistant, **Cloner** propose **GitHub**, **GitLab** et **SSH**.
+Générer la clé Linux, copier sa partie publique et saisir `compte/dépôt`
+ou le chemin d’un projet GitLab, sous-groupes compris. Angoon construit
+l’adresse SSH. Les boutons ouvrent les pages de création et de configuration
+dans le navigateur. La création du dépôt et l’ajout de la clé restent manuels.
+Voir les instructions de [GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys)
+et de [GitLab](https://docs.gitlab.com/user/project/deploy_keys/).
+Pour une instance auto-hébergée, utiliser **SSH** avec l’adresse complète.
+
+Le profil Linux utilise `$XDG_DATA_HOME/angoon-lab` ou, par défaut,
+`~/.local/share/angoon-lab`. Il conserve un clone dans `notes/`, la clé
+publique et les empreintes des serveurs. La clé privée est enregistrée via
+`secret-tool` dans le trousseau Secret Service de la session Linux.
+Un trousseau déverrouillé est nécessaire pour le clonage persistant.
+Pour isoler un autre essai, fournir un dossier absolu dédié avec
+`ANGOON_LAB_HOME`. Les données Android restent indépendantes.
+
+Un profil prend en charge un seul clone. Les deux plateformes partagent le
+moteur Rust, le lecteur Markdown et la recherche. L’édition et la synchronisation
+restent à développer. Après une modification de Rust ou de GTK, quitter puis
+relancer pour recompiler la partie native.
+
+### Dépendances et tests Linux
+
+Le flake parent fournit aussi GTK 3, libsysprof-capture, Clang, CMake, Ninja,
+libsecret et pkg-config. Les tests graphiques hors écran peuvent utiliser
+Xvfb. Pour tester le trousseau dans un bus D-Bus et un profil jetables,
+`dbus-run-session` et `gnome-keyring-daemon` doivent être disponibles.
+
+```sh
+./tool/lab flutter build linux --debug
+./tool/lab env ANGOON_TEST_NATIVE=1 flutter test -j1
+./tool/lab bash tool/test-ssh.sh
+./tool/lab bash tool/test-keyring.sh
+```
+
+## Android
+
+Choisir explicitement le téléphone ou l’émulateur lorsque Flutter présente
+plusieurs cibles.
+
+```sh
 flutter devices
-flutter run
+flutter run -d IDENTIFIANT_ANDROID
 ```
 
 ## Vérifications dans le shell Nix
