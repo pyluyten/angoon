@@ -1,5 +1,97 @@
 package com.example.angoon
 
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.AtomicFile
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        val channel = MethodChannel(messenger, "angoon/storage", StandardMethodCodec.INSTANCE,
+            messenger.makeBackgroundTaskQueue())
+        val root = applicationContext.noBackupFilesDir
+        val vault = IdentityVault(AtomicFile(File(root, "identity.bin")))
+        channel.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "root" -> result.success(root.absolutePath)
+                    "public" -> result.success(vault.publicLine())
+                    "create" -> {
+                        val secret = requireNotNull(call.argument<ByteArray>("secret"))
+                        try {
+                            vault.create(requireNotNull(call.argument<String>("public")), secret)
+                            result.success(null)
+                        } finally {
+                            secret.fill(0)
+                        }
+                    }
+                    "unlock" -> {
+                        val secret = vault.unlock()
+                        try { result.success(secret) } finally { secret.fill(0) }
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (_: Exception) {
+                result.error("vault", "Accès à la clé SSH impossible. Clé existante conservée.", null)
+            }
+        }
+    }
+}
+
+private class IdentityVault(private val file: AtomicFile) {
+    private val alias = "angoon.ssh.v1"
+    private val algorithm = "AES/GCM/NoPadding"
+
+    fun publicLine(): String? {
+        if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) return null
+        return file.openRead().bufferedReader().use { requireNotNull(it.readLine()) }
+    }
+
+    // Public line, newline, 12-byte IV, authenticated ciphertext.
+    fun create(publicLine: String, secret: ByteArray) {
+        check(this.publicLine() == null)
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(alias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .build())
+        val cipher = Cipher.getInstance(algorithm)
+        cipher.init(Cipher.ENCRYPT_MODE, generator.generateKey())
+        val header = (publicLine + "\n").toByteArray()
+        cipher.updateAAD(header)
+        check(cipher.iv.size == 12)
+        val bytes = header + cipher.iv + cipher.doFinal(secret)
+        val output = file.startWrite()
+        try {
+            output.write(bytes)
+            file.finishWrite(output)
+        } catch (e: Exception) {
+            file.failWrite(output)
+            throw e
+        }
+    }
+
+    fun unlock(): ByteArray {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val bytes = file.readFully()
+        val offset = bytes.indexOf(10.toByte()) + 1
+        require(offset > 0 && bytes.size > offset + 12)
+        val cipher = Cipher.getInstance(algorithm)
+        cipher.init(Cipher.DECRYPT_MODE, store.getKey(alias, null) as SecretKey,
+            GCMParameterSpec(128, bytes, offset, 12))
+        cipher.updateAAD(bytes, 0, offset)
+        return cipher.doFinal(bytes, offset + 12, bytes.size - offset - 12)
+    }
+}

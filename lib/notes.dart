@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 class Note {
@@ -45,6 +47,31 @@ Future<List<Note>> loadDemoNotes() async {
           Note.parse(path.split('/').last, await rootBundle.loadString(path)),
     ),
   );
+  return notes
+    ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+}
+
+Future<List<Note>> loadRepositoryNotes(Directory root) async {
+  final notes = <Note>[];
+  Future<void> visit(Directory folder) async {
+    await for (final entity in folder.list(followLinks: false)) {
+      if (entity.uri.pathSegments
+              .where((part) => part.isNotEmpty)
+              .last
+              .toLowerCase() ==
+          '.git') {
+        continue;
+      }
+      if (entity is Directory) {
+        await visit(entity);
+      } else if (entity is File && entity.path.toLowerCase().endsWith('.md')) {
+        final relative = entity.path.substring(root.path.length + 1);
+        notes.add(Note.parse(relative, await entity.readAsString()));
+      }
+    }
+  }
+
+  await visit(root);
   return notes
     ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
 }

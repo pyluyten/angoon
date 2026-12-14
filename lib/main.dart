@@ -1,3 +1,6 @@
+import 'clone_page.dart';
+import 'git_engine.dart';
+
 import "package:flutter/services.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:markdown/markdown.dart" as md;
@@ -35,7 +38,30 @@ class Notebook extends StatefulWidget {
 }
 
 class _NotebookState extends State<Notebook> {
-  final notes = loadDemoNotes();
+  final GitEngine engine = AndroidGitEngine();
+  bool cloned = false;
+  late Future<List<Note>> notes = load();
+
+  Future<List<Note>> load() async {
+    final directory = await engine.notebook();
+    cloned = directory != null;
+    return directory == null ? loadDemoNotes() : loadRepositoryNotes(directory);
+  }
+
+  Future<void> openClone() async {
+    final done = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => ClonePage(engine)),
+    );
+    if (mounted && done == true) {
+      search.clear();
+      setState(() {
+        cloned = true;
+        notes = load();
+      });
+    }
+  }
+
   final search = TextEditingController();
 
   @override
@@ -53,6 +79,19 @@ class _NotebookState extends State<Notebook> {
         title: const Text('Angoon'),
         leading: Icon(Icons.auto_stories_outlined, color: colors.primary),
         titleSpacing: 0,
+        actions: [
+          FutureBuilder<List<Note>>(
+            future: notes,
+            builder: (_, snapshot) =>
+                snapshot.connectionState == ConnectionState.done && !cloned
+                ? TextButton.icon(
+                    onPressed: openClone,
+                    icon: const Icon(Icons.download),
+                    label: const Text('Cloner'),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
       ),
       body: SafeArea(
         child: FutureBuilder<List<Note>>(
@@ -102,7 +141,7 @@ class _NotebookState extends State<Notebook> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
                   child: Text(
-                    'Carnet local  ·  ${results.length} note${results.length == 1 ? '' : 's'}',
+                    '${cloned ? 'Dépôt Git' : 'Carnet local'}  ·  ${results.length} note${results.length == 1 ? '' : 's'}',
                     style: text.labelLarge?.copyWith(color: colors.primary),
                   ),
                 ),
