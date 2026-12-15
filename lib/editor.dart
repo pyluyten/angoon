@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'markdown_controller.dart';
 import 'note_store.dart';
 import 'notes.dart';
 
@@ -115,7 +116,7 @@ class NoteEditor extends StatefulWidget {
 
 class _EditorState extends State<NoteEditor> {
   late Note saved = widget.note;
-  late final text = TextEditingController(text: saved.markdown);
+  late final text = MarkdownController(text: saved.markdown);
   bool saving = false, closing = false;
   String? error;
   @override

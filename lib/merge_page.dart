@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'git_engine.dart';
+import 'markdown_controller.dart';
 import 'native/api/git.dart';
 
 class MergePage extends StatefulWidget {
@@ -269,7 +270,7 @@ class _Versions extends StatefulWidget {
 }
 
 class _VersionsState extends State<_Versions> {
-  late final text = TextEditingController(text: widget.draft);
+  late final text = MarkdownController(text: widget.draft);
   @override
   void dispose() {
     text.dispose();
