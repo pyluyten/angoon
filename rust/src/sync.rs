@@ -37,7 +37,7 @@ fn callbacks<'a>(pin: String, secret: &'a [u8]) -> RemoteCallbacks<'a> {
     cb
 }
 
-fn status(repo: &Repository) -> Result<SyncStatus> {
+pub(crate) fn status(repo: &Repository) -> Result<SyncStatus> {
     let head = repo
         .head()
         .context("Branche locale absente ou sans premier commit")?;

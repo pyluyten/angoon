@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ $# == 0 ]]; then set -- flutter run -d linux; fi
+if [[ $1 == conflicts ]]; then set -- demo "$@"; fi
 if [[ $1 == demo ]]; then shift; set -- bash tool/demo.sh "$@"; fi
 # Arch and other conventional Linux installations use the local SDK.
 mode=${ANGOON_LAB_MODE:-auto}

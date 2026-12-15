@@ -239,10 +239,34 @@ affichées dans la liste. Relire cette liste avant validation. L’identité de
 cette première version est `Angoon <angoon@localhost>`.
 
 **GO** vérifie de nouveau le serveur puis envoie les commits ou avance la
-branche locale si elle est en retard. Aucun envoi forcé. Une divergence,
-un conflit, une suppression, des fichiers déjà indexés ou des modifications
-hors Markdown bloquent cette opération. La résolution des conflits reste
-manuelle. Après un refus d’envoi, le commit reste sur l’appareil.
+branche locale si elle est en retard. Aucun envoi forcé. Après un refus d’envoi,
+le commit reste sur l’appareil.
+
+### Résoudre une divergence
+
+Avec un carnet propre, ouvrir **Sync → Résoudre**. Toucher une note pour
+voir son chemin complet, les deux versions et leur ancêtre commun s’il existe.
+Choisir explicitement pour chaque conflit la version locale, la version
+distante ou un brouillon manuel. Si une version a été supprimée, choisir
+**Conserver** ou **Supprimer**. Les conflits non pris en charge restent
+visibles et bloquent la validation. La résolution vise les fichiers Markdown
+ordinaires en UTF-8, avec un budget total de 8 Mio pour les versions affichées.
+
+**Annuler** abandonne les choix sans modifier les notes ni l’index.
+**Appliquer** demande confirmation, revérifie les deux commits et le carnet,
+puis crée un commit de fusion local. Même sans conflit, la fusion demande
+confirmation. Revenir aux notes pour les relire ou appuyer sur **GO** pour
+envoyer le résultat.
+
+Pour essayer sur Linux, lancer `./tool/lab conflicts`. Un dépôt temporaire
+et un serveur SSH local simulent cinq conflits et un ajout sans conflit.
+Quitter avec `q` dans le terminal. Pour le test automatisé, lancer depuis
+la racine du projet après installation des dépendances Flutter.
+
+```sh
+./tool/lab cargo build --locked --lib --manifest-path rust/Cargo.toml
+./tool/lab conflicts --test
+```
 
 ### Développement du moteur
 

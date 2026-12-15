@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1014688346;
+  int get rustContentHash => 982765406;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -79,6 +79,15 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 }
 
 abstract class RustLibApi extends BaseApi {
+  Future<SyncStatus> crateApiGitApplyMerge({
+    required String root,
+    required List<int> secret,
+    required String branch,
+    required String localId,
+    required String remoteId,
+    required List<MergeChoice> choices,
+  });
+
   Future<HostCheck?> crateApiGitCloneNotes({
     required String root,
     required String address,
@@ -88,6 +97,8 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<Identity> crateApiGitGenerateIdentity();
+
+  Future<MergePlan> crateApiGitPreviewMerge({required String root});
 
   Future<SyncStatus> crateApiGitSyncNotes({
     required String root,
@@ -105,6 +116,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required super.generalizedFrbRustBinding,
     required super.portManager,
   });
+
+  @override
+  Future<SyncStatus> crateApiGitApplyMerge({
+    required String root,
+    required List<int> secret,
+    required String branch,
+    required String localId,
+    required String remoteId,
+    required List<MergeChoice> choices,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(root, serializer);
+          sse_encode_list_prim_u_8_loose(secret, serializer);
+          sse_encode_String(branch, serializer);
+          sse_encode_String(localId, serializer);
+          sse_encode_String(remoteId, serializer);
+          sse_encode_list_merge_choice(choices, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 1,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_sync_status,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGitApplyMergeConstMeta,
+        argValues: [root, secret, branch, localId, remoteId, choices],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGitApplyMergeConstMeta => const TaskConstMeta(
+    debugName: "apply_merge",
+    argNames: ["root", "secret", "branch", "localId", "remoteId", "choices"],
+  );
 
   @override
   Future<HostCheck?> crateApiGitCloneNotes({
@@ -126,7 +179,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 1,
+            funcId: 2,
             port: port_,
           );
         },
@@ -155,7 +208,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 2,
+            funcId: 3,
             port: port_,
           );
         },
@@ -172,6 +225,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiGitGenerateIdentityConstMeta =>
       const TaskConstMeta(debugName: "generate_identity", argNames: []);
+
+  @override
+  Future<MergePlan> crateApiGitPreviewMerge({required String root}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(root, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_merge_plan,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGitPreviewMergeConstMeta,
+        argValues: [root],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGitPreviewMergeConstMeta =>
+      const TaskConstMeta(debugName: "preview_merge", argNames: ["root"]);
 
   @override
   Future<SyncStatus> crateApiGitSyncNotes({
@@ -193,7 +274,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 3,
+            funcId: 5,
             port: port_,
           );
         },
@@ -244,6 +325,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ConflictFile dco_decode_conflict_file(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return ConflictFile(
+      path: dco_decode_String(arr[0]),
+      base: dco_decode_opt_String(arr[1]),
+      local: dco_decode_opt_String(arr[2]),
+      remote: dco_decode_opt_String(arr[3]),
+      supported: dco_decode_bool(arr[4]),
+    );
+  }
+
+  @protected
   HostCheck dco_decode_host_check(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -280,6 +376,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ConflictFile> dco_decode_list_conflict_file(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_conflict_file).toList();
+  }
+
+  @protected
+  List<MergeChoice> dco_decode_list_merge_choice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_merge_choice).toList();
+  }
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as List<int>;
@@ -289,6 +397,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Uint8List;
+  }
+
+  @protected
+  MergeChoice dco_decode_merge_choice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return MergeChoice(
+      path: dco_decode_String(arr[0]),
+      side: dco_decode_String(arr[1]),
+      text: dco_decode_String(arr[2]),
+    );
+  }
+
+  @protected
+  MergePlan dco_decode_merge_plan(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return MergePlan(
+      branch: dco_decode_String(arr[0]),
+      localId: dco_decode_String(arr[1]),
+      remoteId: dco_decode_String(arr[2]),
+      conflicts: dco_decode_list_conflict_file(arr[3]),
+      incoming: dco_decode_list_String(arr[4]),
+    );
   }
 
   @protected
@@ -375,6 +511,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ConflictFile sse_decode_conflict_file(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_path = sse_decode_String(deserializer);
+    var var_base = sse_decode_opt_String(deserializer);
+    var var_local = sse_decode_opt_String(deserializer);
+    var var_remote = sse_decode_opt_String(deserializer);
+    var var_supported = sse_decode_bool(deserializer);
+    return ConflictFile(
+      path: var_path,
+      base: var_base,
+      local: var_local,
+      remote: var_remote,
+      supported: var_supported,
+    );
+  }
+
+  @protected
   HostCheck sse_decode_host_check(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_endpoint = sse_decode_String(deserializer);
@@ -409,6 +562,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ConflictFile> sse_decode_list_conflict_file(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ConflictFile>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_conflict_file(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<MergeChoice> sse_decode_list_merge_choice(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <MergeChoice>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_merge_choice(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -420,6 +599,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
     return deserializer.buffer.getUint8List(len_);
+  }
+
+  @protected
+  MergeChoice sse_decode_merge_choice(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_path = sse_decode_String(deserializer);
+    var var_side = sse_decode_String(deserializer);
+    var var_text = sse_decode_String(deserializer);
+    return MergeChoice(path: var_path, side: var_side, text: var_text);
+  }
+
+  @protected
+  MergePlan sse_decode_merge_plan(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_branch = sse_decode_String(deserializer);
+    var var_localId = sse_decode_String(deserializer);
+    var var_remoteId = sse_decode_String(deserializer);
+    var var_conflicts = sse_decode_list_conflict_file(deserializer);
+    var var_incoming = sse_decode_list_String(deserializer);
+    return MergePlan(
+      branch: var_branch,
+      localId: var_localId,
+      remoteId: var_remoteId,
+      conflicts: var_conflicts,
+      incoming: var_incoming,
+    );
   }
 
   @protected
@@ -530,6 +735,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_conflict_file(ConflictFile self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.path, serializer);
+    sse_encode_opt_String(self.base, serializer);
+    sse_encode_opt_String(self.local, serializer);
+    sse_encode_opt_String(self.remote, serializer);
+    sse_encode_bool(self.supported, serializer);
+  }
+
+  @protected
   void sse_encode_host_check(HostCheck self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.endpoint, serializer);
@@ -559,6 +774,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_conflict_file(
+    List<ConflictFile> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_conflict_file(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_merge_choice(
+    List<MergeChoice> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_merge_choice(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_prim_u_8_loose(
     List<int> self,
     SseSerializer serializer,
@@ -578,6 +817,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putUint8List(self);
+  }
+
+  @protected
+  void sse_encode_merge_choice(MergeChoice self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.path, serializer);
+    sse_encode_String(self.side, serializer);
+    sse_encode_String(self.text, serializer);
+  }
+
+  @protected
+  void sse_encode_merge_plan(MergePlan self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.branch, serializer);
+    sse_encode_String(self.localId, serializer);
+    sse_encode_String(self.remoteId, serializer);
+    sse_encode_list_conflict_file(self.conflicts, serializer);
+    sse_encode_list_String(self.incoming, serializer);
   }
 
   @protected

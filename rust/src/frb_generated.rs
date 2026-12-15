@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1014688346;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 982765406;
 
 // Section: executor
 
@@ -47,6 +47,53 @@ flutter_rust_bridge::frb_generated_default_handler!();
 
 // Section: wire_funcs
 
+fn wire__crate__api__git__apply_merge_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "apply_merge",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            let api_secret = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_branch = <String>::sse_decode(&mut deserializer);
+            let api_local_id = <String>::sse_decode(&mut deserializer);
+            let api_remote_id = <String>::sse_decode(&mut deserializer);
+            let api_choices = <Vec<crate::api::git::MergeChoice>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::git::apply_merge(
+                            api_root,
+                            api_secret,
+                            api_branch,
+                            api_local_id,
+                            api_remote_id,
+                            api_choices,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__git__clone_notes_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -126,6 +173,41 @@ fn wire__crate__api__git__generate_identity_impl(
         },
     )
 }
+fn wire__crate__api__git__preview_merge_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "preview_merge",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::git::preview_merge(api_root)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__git__sync_notes_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -197,6 +279,24 @@ impl SseDecode for bool {
     }
 }
 
+impl SseDecode for crate::api::git::ConflictFile {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_base = <Option<String>>::sse_decode(deserializer);
+        let mut var_local = <Option<String>>::sse_decode(deserializer);
+        let mut var_remote = <Option<String>>::sse_decode(deserializer);
+        let mut var_supported = <bool>::sse_decode(deserializer);
+        return crate::api::git::ConflictFile {
+            path: var_path,
+            base: var_base,
+            local: var_local,
+            remote: var_remote,
+            supported: var_supported,
+        };
+    }
+}
+
 impl SseDecode for crate::api::git::HostCheck {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -240,6 +340,30 @@ impl SseDecode for Vec<String> {
     }
 }
 
+impl SseDecode for Vec<crate::api::git::ConflictFile> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::git::ConflictFile>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::git::MergeChoice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::git::MergeChoice>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -249,6 +373,38 @@ impl SseDecode for Vec<u8> {
             ans_.push(<u8>::sse_decode(deserializer));
         }
         return ans_;
+    }
+}
+
+impl SseDecode for crate::api::git::MergeChoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_side = <String>::sse_decode(deserializer);
+        let mut var_text = <String>::sse_decode(deserializer);
+        return crate::api::git::MergeChoice {
+            path: var_path,
+            side: var_side,
+            text: var_text,
+        };
+    }
+}
+
+impl SseDecode for crate::api::git::MergePlan {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_branch = <String>::sse_decode(deserializer);
+        let mut var_localId = <String>::sse_decode(deserializer);
+        let mut var_remoteId = <String>::sse_decode(deserializer);
+        let mut var_conflicts = <Vec<crate::api::git::ConflictFile>>::sse_decode(deserializer);
+        let mut var_incoming = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::git::MergePlan {
+            branch: var_branch,
+            local_id: var_localId,
+            remote_id: var_remoteId,
+            conflicts: var_conflicts,
+            incoming: var_incoming,
+        };
     }
 }
 
@@ -340,9 +496,11 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        1 => wire__crate__api__git__clone_notes_impl(port, ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__git__generate_identity_impl(port, ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__git__sync_notes_impl(port, ptr, rust_vec_len, data_len),
+        1 => wire__crate__api__git__apply_merge_impl(port, ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__git__clone_notes_impl(port, ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__git__generate_identity_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__git__preview_merge_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__git__sync_notes_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -361,6 +519,27 @@ fn pde_ffi_dispatcher_sync_impl(
 
 // Section: rust2dart
 
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::git::ConflictFile {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.base.into_into_dart().into_dart(),
+            self.local.into_into_dart().into_dart(),
+            self.remote.into_into_dart().into_dart(),
+            self.supported.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::git::ConflictFile {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::git::ConflictFile>
+    for crate::api::git::ConflictFile
+{
+    fn into_into_dart(self) -> crate::api::git::ConflictFile {
+        self
+    }
+}
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::git::HostCheck {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
@@ -390,6 +569,44 @@ impl flutter_rust_bridge::IntoDart for crate::api::git::Identity {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::git::Identity {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::git::Identity> for crate::api::git::Identity {
     fn into_into_dart(self) -> crate::api::git::Identity {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::git::MergeChoice {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.side.into_into_dart().into_dart(),
+            self.text.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::git::MergeChoice {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::git::MergeChoice>
+    for crate::api::git::MergeChoice
+{
+    fn into_into_dart(self) -> crate::api::git::MergeChoice {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::git::MergePlan {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.branch.into_into_dart().into_dart(),
+            self.local_id.into_into_dart().into_dart(),
+            self.remote_id.into_into_dart().into_dart(),
+            self.conflicts.into_into_dart().into_dart(),
+            self.incoming.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::git::MergePlan {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::git::MergePlan> for crate::api::git::MergePlan {
+    fn into_into_dart(self) -> crate::api::git::MergePlan {
         self
     }
 }
@@ -456,6 +673,17 @@ impl SseEncode for bool {
     }
 }
 
+impl SseEncode for crate::api::git::ConflictFile {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <Option<String>>::sse_encode(self.base, serializer);
+        <Option<String>>::sse_encode(self.local, serializer);
+        <Option<String>>::sse_encode(self.remote, serializer);
+        <bool>::sse_encode(self.supported, serializer);
+    }
+}
+
 impl SseEncode for crate::api::git::HostCheck {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -489,6 +717,26 @@ impl SseEncode for Vec<String> {
     }
 }
 
+impl SseEncode for Vec<crate::api::git::ConflictFile> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::git::ConflictFile>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::git::MergeChoice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::git::MergeChoice>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -496,6 +744,26 @@ impl SseEncode for Vec<u8> {
         for item in self {
             <u8>::sse_encode(item, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::api::git::MergeChoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.side, serializer);
+        <String>::sse_encode(self.text, serializer);
+    }
+}
+
+impl SseEncode for crate::api::git::MergePlan {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.branch, serializer);
+        <String>::sse_encode(self.local_id, serializer);
+        <String>::sse_encode(self.remote_id, serializer);
+        <Vec<crate::api::git::ConflictFile>>::sse_encode(self.conflicts, serializer);
+        <Vec<String>>::sse_encode(self.incoming, serializer);
     }
 }
 

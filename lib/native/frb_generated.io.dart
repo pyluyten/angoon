@@ -37,6 +37,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
+  ConflictFile dco_decode_conflict_file(dynamic raw);
+
+  @protected
   HostCheck dco_decode_host_check(dynamic raw);
 
   @protected
@@ -49,10 +52,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<ConflictFile> dco_decode_list_conflict_file(dynamic raw);
+
+  @protected
+  List<MergeChoice> dco_decode_list_merge_choice(dynamic raw);
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  MergeChoice dco_decode_merge_choice(dynamic raw);
+
+  @protected
+  MergePlan dco_decode_merge_plan(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -91,6 +106,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  ConflictFile sse_decode_conflict_file(SseDeserializer deserializer);
+
+  @protected
   HostCheck sse_decode_host_check(SseDeserializer deserializer);
 
   @protected
@@ -103,10 +121,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<ConflictFile> sse_decode_list_conflict_file(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<MergeChoice> sse_decode_list_merge_choice(SseDeserializer deserializer);
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  MergeChoice sse_decode_merge_choice(SseDeserializer deserializer);
+
+  @protected
+  MergePlan sse_decode_merge_plan(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -153,6 +185,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_conflict_file(ConflictFile self, SseSerializer serializer);
+
+  @protected
   void sse_encode_host_check(HostCheck self, SseSerializer serializer);
 
   @protected
@@ -165,6 +200,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_conflict_file(
+    List<ConflictFile> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_merge_choice(
+    List<MergeChoice> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
@@ -172,6 +219,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint8List self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_merge_choice(MergeChoice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_merge_plan(MergePlan self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);

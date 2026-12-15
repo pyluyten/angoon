@@ -64,7 +64,42 @@ abstract interface class SyncEngine {
   });
 }
 
-abstract class NativeGitEngine implements GitEngine, SyncEngine {
+abstract interface class MergeEngine {
+  Future<rust.MergePlan> preview();
+  Future<rust.SyncStatus> apply(
+    rust.MergePlan plan,
+    List<rust.MergeChoice> choices,
+  );
+}
+
+abstract class NativeGitEngine implements GitEngine, SyncEngine, MergeEngine {
+  @override
+  Future<rust.MergePlan> preview() async {
+    await _native;
+    return rust.previewMerge(root: await root);
+  }
+
+  @override
+  Future<rust.SyncStatus> apply(
+    rust.MergePlan plan,
+    List<rust.MergeChoice> choices,
+  ) async {
+    await _native;
+    final secret = await unlock();
+    try {
+      return await rust.applyMerge(
+        root: await root,
+        secret: secret,
+        branch: plan.branch,
+        localId: plan.localId,
+        remoteId: plan.remoteId,
+        choices: choices,
+      );
+    } finally {
+      clearKeyBytes(secret);
+    }
+  }
+
   @override
   Future<rust.SyncStatus> sync(
     rust.SyncAction action, {

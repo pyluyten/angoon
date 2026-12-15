@@ -17,6 +17,8 @@ trap 'exit 130' INT TERM HUP
 
 # No user-supplied shell syntax in sshd's forced command.
 [[ $dir =~ ^/[a-zA-Z0-9_./-]+$ ]] || { echo "Chemin de démonstration non pris en charge." >&2; exit 1; }
+conflicts=0
+if [[ ${1:-} == conflicts ]]; then conflicts=1; shift; fi
 fixture="$dir/fixture"
 (
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY
@@ -38,6 +40,11 @@ Ces notes proviennent d’un **vrai clone Git** via SSH sur cette machine.
 
 > Le serveur et ce clone disparaîtront à la fermeture de la session.
 NOTE
+  if (( conflicts )); then
+    for name in Courses Voyages Rêve Jardin; do
+      printf '# %s\n\nVersion commune de %s.\n' "$name" "$name" >"$fixture/Carnet/$name.md"
+    done
+  fi
   git -C "$fixture" add .
   git -C "$fixture" -c user.name=Angoon -c user.email=lab@localhost commit -qm "Carnet du laboratoire"
   git clone -q --bare --no-local "$fixture" "$dir/remote.git"
@@ -76,6 +83,45 @@ server=$!
 sleep .3
 kill -0 "$server" || { cat "$dir/server.log" >&2; exit 1; }
 export ANGOON_DEMO_URL="ssh://$user@127.0.0.1:$port/fixture"
+if (( conflicts )); then
+  (
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY
+    export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+    export GIT_AUTHOR_NAME=Angoon GIT_COMMITTER_NAME=Angoon
+    export GIT_AUTHOR_EMAIL=lab@localhost GIT_COMMITTER_EMAIL=lab@localhost
+    local_repo="$ANGOON_LAB_HOME/notes"
+    git clone -q --no-local "$dir/remote.git" "$local_repo"
+    git -C "$local_repo" remote set-url origin "$ANGOON_DEMO_URL"
+    for side in local distant; do
+      work="$fixture"
+      if [[ $side == local ]]; then work="$local_repo"; fi
+      for name in Courses Voyages Ajout; do
+        printf '# %s\n\nChangement sur le poste %s.\n' "$name" "$side" >"$work/Carnet/$name.md"
+      done
+      if [[ $side == local ]]; then
+        rm "$work/Carnet/Jardin.md"
+        echo 'Une idée de plus' >>"$work/Carnet/Rêve.md"
+      else
+        rm "$work/Carnet/Rêve.md"
+        echo 'Semer les carottes' >>"$work/Carnet/Jardin.md"
+        echo '# Accord automatique' >"$work/accord.md"
+      fi
+      git -C "$work" add .
+      git -C "$work" commit -qm "Changements sur le poste $side"
+    done
+    git -C "$fixture" push -q "$dir/remote.git" main
+    mkdir "$ANGOON_LAB_HOME/hosts"
+    ssh-keygen -lf "$dir/host.pub" | cut -d' ' -f2 | tr -d '\n' >"$ANGOON_LAB_HOME/hosts/127.0.0.1:$port"
+  )
+  if [[ ${1:-} == --test ]]; then
+    flutter test --no-pub -r expanded tool/conflicts_test.dart
+    git -C "$dir/remote.git" show main:Carnet/Courses.md | grep -Fx '# Fusion'
+    exit
+  fi
+  echo "Ouvre Sync puis Résoudre pour examiner les cinq conflits."
+  flutter run -d linux "$@"
+  exit
+fi
 if [[ ${1:-} == --test ]]; then
   export ANGOON_TEST_HOST="$(ssh-keygen -lf "$dir/host.pub" | cut -d' ' -f2)"
   flutter test --no-pub -r expanded tool/demo_test.dart

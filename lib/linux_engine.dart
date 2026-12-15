@@ -92,6 +92,8 @@ class LinuxGitEngine extends NativeGitEngine {
 
   @override
   Future<Uint8List> unlock() async {
+    // A preloaded disposable repository has no identity until the first fetch.
+    if (sessionOnly && _sessionKey == null) await createKey();
     if (_sessionKey != null) return Uint8List.fromList(_sessionKey!);
     final line = await publicKey();
     if (line == null) throw StateError('Génère une clé Linux.');

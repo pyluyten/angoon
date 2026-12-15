@@ -43,6 +43,60 @@ Future<SyncStatus> syncNotes({
   expected: expected,
 );
 
+Future<MergePlan> previewMerge({required String root}) =>
+    RustLib.instance.api.crateApiGitPreviewMerge(root: root);
+
+Future<SyncStatus> applyMerge({
+  required String root,
+  required List<int> secret,
+  required String branch,
+  required String localId,
+  required String remoteId,
+  required List<MergeChoice> choices,
+}) => RustLib.instance.api.crateApiGitApplyMerge(
+  root: root,
+  secret: secret,
+  branch: branch,
+  localId: localId,
+  remoteId: remoteId,
+  choices: choices,
+);
+
+class ConflictFile {
+  final String path;
+  final String? base;
+  final String? local;
+  final String? remote;
+  final bool supported;
+
+  const ConflictFile({
+    required this.path,
+    this.base,
+    this.local,
+    this.remote,
+    required this.supported,
+  });
+
+  @override
+  int get hashCode =>
+      path.hashCode ^
+      base.hashCode ^
+      local.hashCode ^
+      remote.hashCode ^
+      supported.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConflictFile &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          base == other.base &&
+          local == other.local &&
+          remote == other.remote &&
+          supported == other.supported;
+}
+
 class HostCheck {
   final String endpoint;
   final String fingerprint;
@@ -77,6 +131,65 @@ class Identity {
           runtimeType == other.runtimeType &&
           publicLine == other.publicLine &&
           secret == other.secret;
+}
+
+class MergeChoice {
+  final String path;
+  final String side;
+  final String text;
+
+  const MergeChoice({
+    required this.path,
+    required this.side,
+    required this.text,
+  });
+
+  @override
+  int get hashCode => path.hashCode ^ side.hashCode ^ text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MergeChoice &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          side == other.side &&
+          text == other.text;
+}
+
+class MergePlan {
+  final String branch;
+  final String localId;
+  final String remoteId;
+  final List<ConflictFile> conflicts;
+  final List<String> incoming;
+
+  const MergePlan({
+    required this.branch,
+    required this.localId,
+    required this.remoteId,
+    required this.conflicts,
+    required this.incoming,
+  });
+
+  @override
+  int get hashCode =>
+      branch.hashCode ^
+      localId.hashCode ^
+      remoteId.hashCode ^
+      conflicts.hashCode ^
+      incoming.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MergePlan &&
+          runtimeType == other.runtimeType &&
+          branch == other.branch &&
+          localId == other.localId &&
+          remoteId == other.remoteId &&
+          conflicts == other.conflicts &&
+          incoming == other.incoming;
 }
 
 enum SyncAction { inspect, fetch, commit, go }

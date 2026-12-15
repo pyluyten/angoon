@@ -1,3 +1,5 @@
+import 'merge_page.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'git_engine.dart';
@@ -34,6 +36,23 @@ class _SyncPageState extends State<SyncPage> {
   void dispose() {
     message.dispose();
     super.dispose();
+  }
+
+  Future<void> resolve() async {
+    final merged = await Navigator.push<SyncStatus>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MergePage(widget.engine as MergeEngine),
+      ),
+    );
+    if (!mounted) return;
+    if (merged == null) return;
+    setState(() {
+      status = merged;
+      checked = TimeOfDay.now();
+      result =
+          'Fusion enregistrée sur cet appareil. Appuie sur GO pour l’envoyer.';
+    });
   }
 
   Future<void> run(SyncAction action) async {
@@ -86,6 +105,7 @@ class _SyncPageState extends State<SyncPage> {
     final diverged = known && s!.ahead! > 0 && s.behind! > 0;
     final clean = s != null && !s.blocked && s.changes.isEmpty;
     final same = known && s!.ahead == 0 && s.behind == 0;
+    final canMerge = diverged && clean && widget.engine is MergeEngine;
     final ready = known && clean && !same && !diverged;
     return PopScope(
       canPop: !waiting,
@@ -96,15 +116,23 @@ class _SyncPageState extends State<SyncPage> {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton(
-                onPressed: waiting || (!retry && !ready)
+                onPressed: waiting || (!retry && !ready && !canMerge)
                     ? null
+                    : canMerge
+                    ? resolve
                     : () => run(retry ? SyncAction.fetch : SyncAction.go),
                 child: waiting
                     ? const SizedBox.square(
                         dimension: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(retry ? 'Réessayer' : 'GO'),
+                    : Text(
+                        retry
+                            ? 'Réessayer'
+                            : canMerge
+                            ? 'Résoudre'
+                            : 'GO',
+                      ),
               ),
             ),
           ],
@@ -210,7 +238,7 @@ class _SyncPageState extends State<SyncPage> {
                       if (same && clean) const Text('Tout est synchronisé.'),
                       if (diverged)
                         const Text(
-                          'Les historiques ont divergé. Fusion manuelle nécessaire. Aucun fichier remplacé.',
+                          'Les historiques ont divergé. Examine la fusion avant de la valider. Aucun fichier remplacé.',
                         ),
                       if (ready)
                         Text(

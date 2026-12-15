@@ -192,3 +192,49 @@ pub fn sync_notes(
         .map_err(|_| anyhow::anyhow!("Moteur Git indisponible"))?;
     crate::sync::run(Path::new(&root), action, &secret, &message, &expected)
 }
+
+pub struct MergePlan {
+    pub branch: String,
+    pub local_id: String,
+    pub remote_id: String,
+    pub conflicts: Vec<ConflictFile>,
+    pub incoming: Vec<String>,
+}
+
+pub struct ConflictFile {
+    pub path: String,
+    pub base: Option<String>,
+    pub local: Option<String>,
+    pub remote: Option<String>,
+    pub supported: bool,
+}
+
+pub struct MergeChoice {
+    pub path: String,
+    pub side: String,
+    pub text: String,
+}
+
+pub fn preview_merge(root: String) -> Result<MergePlan> {
+    let _guard = GIT
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Moteur Git indisponible"))?;
+    crate::merge::preview(Path::new(&root))
+}
+
+pub fn apply_merge(
+    root: String,
+    secret: Vec<u8>,
+    branch: String,
+    local_id: String,
+    remote_id: String,
+    choices: Vec<MergeChoice>,
+) -> Result<SyncStatus> {
+    let secret = Zeroizing::new(secret);
+    let _guard = GIT
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Moteur Git indisponible"))?;
+    let root = Path::new(&root);
+    crate::sync::run(root, SyncAction::Fetch, &secret, "", &[])?;
+    crate::merge::apply(root, &branch, &local_id, &remote_id, choices)
+}
