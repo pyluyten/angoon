@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 class MemoryStore extends NoteStore {
   MemoryStore() : super(Directory('.'));
+  int writes = 0;
   final entries = <String, Note>{};
   @override
   Future<List<Note>> read() async => entries.values.toList();
@@ -18,8 +19,10 @@ class MemoryStore extends NoteStore {
   }
 
   @override
-  Future<Note> save(Note previous, String markdown) async =>
-      entries[previous.filename] = Note.parse(previous.filename, markdown);
+  Future<Note> save(Note previous, String markdown) async {
+    writes++;
+    return entries[previous.filename] = Note.parse(previous.filename, markdown);
+  }
 }
 
 void main() {
@@ -63,7 +66,14 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'Ma note');
     await tester.tap(find.text('Créer'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '# Bon');
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.enterText(find.byType(TextField), '# Bonjour');
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(store.writes, 0);
+    expect(find.text('Modifications en attente'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(store.writes, 1);
     await tester.pumpAndSettle();
     expect(store.entries['Ma note.md']!.title, 'Bonjour');
     await tester.tap(find.byTooltip('Terminer'));
@@ -72,9 +82,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Modifier'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '# Salut');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(store.entries['Ma note.md']!.title, 'Salut');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
     await tester.enterText(find.byType(TextField), '# Bonsoir');
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(store.writes, 3);
     expect(find.text('Bonsoir', findRichText: true), findsWidgets);
     await tester.pageBack();
     await tester.pumpAndSettle();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -114,29 +116,55 @@ class NoteEditor extends StatefulWidget {
   State<NoteEditor> createState() => _EditorState();
 }
 
-class _EditorState extends State<NoteEditor> {
+class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
   late Note saved = widget.note;
   late final text = MarkdownController(text: saved.markdown);
+  Timer? pending;
   bool saving = false, closing = false;
   String? error;
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && pending != null) save();
+  }
+
+  void scheduleSave(String _) {
+    if (error != null || closing) return;
+    final firstChange = pending == null;
+    pending?.cancel();
+    pending = Timer(const Duration(milliseconds: 300), save);
+    if (firstChange) setState(() {});
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    pending?.cancel();
     text.dispose();
     super.dispose();
   }
 
   // Serialize writes and coalesce keystrokes while a write is in flight.
   Future<void> save() async {
+    pending?.cancel();
+    pending = null;
     if (saving) return;
     setState(() {
       saving = true;
       error = null;
     });
     try {
-      while (mounted && text.text != saved.markdown) {
+      while (mounted && pending == null && text.text != saved.markdown) {
         saved = await widget.store.save(saved, text.text);
       }
     } catch (e) {
+      pending?.cancel();
+      pending = null;
       error = e is FormatException
           ? e.message
           : 'Échec de la sauvegarde locale.';
@@ -170,6 +198,8 @@ class _EditorState extends State<NoteEditor> {
             Text(
               error != null
                   ? 'Non enregistré'
+                  : pending != null
+                  ? 'Modifications en attente'
                   : saving
                   ? 'Enregistrement…'
                   : 'Enregistré sur cet appareil',
@@ -248,9 +278,7 @@ class _EditorState extends State<NoteEditor> {
                       border: InputBorder.none,
                       hintText: 'Écris ta note en Markdown…',
                     ),
-                    onChanged: (_) {
-                      if (error == null) save();
-                    },
+                    onChanged: scheduleSave,
                   ),
                 ),
               ),
