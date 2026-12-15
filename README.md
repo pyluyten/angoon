@@ -91,10 +91,11 @@ natives. Conserver la session ouverte pour profiter du rechargement à chaud.
    Le serveur de test autorise la clé publique. L’adresse est préremplie.
 3. Cliquer sur **Cloner**, comparer les deux empreintes et confirmer si
    elles correspondent. Le carnet de six notes contient une page d’accueil.
-4. Appuyer sur `q` dans le terminal. Le script arrête le serveur et supprime
+4. Modifier une note, ouvrir **Sync**, créer un commit puis appuyer sur **GO**.
+5. Appuyer sur `q` dans le terminal. Le script arrête le serveur et supprime
    son dépôt, le profil et le clone temporaires. Relancer pour recommencer.
 
-Le serveur écoute uniquement sur `127.0.0.1` et autorise la lecture du seul
+Le serveur écoute uniquement sur `127.0.0.1` et autorise la lecture et l’écriture du seul
 dépôt fictif. La clé privée du client reste en mémoire. Éviter la commande
 de détachement `d` pendant cette démonstration, car la fin de la commande
 Flutter entraîne le nettoyage de la session.
@@ -117,7 +118,19 @@ naviguer, chercher et basculer du thème clair au thème sombre sans perdre
 le filtre du bureau. La fenêtre ne reproduit ni les services Android ni
 les gestes système. Vérifier ces aspects sur le Pixel ou dans l’émulateur.
 
-Le menu **Carnets** permet de revenir aux exemples ou au clone.
+Le menu ☰ permet de changer de carnet ou de cloner un premier dépôt.
+Dans **Paramètres**, on peut masquer les extraits. Le bouton de tri à droite
+de la recherche classe les notes par titre ou par date de modification locale.
+Un clonage peut modifier ces dates. Angoon conserve le tri et l’affichage
+des extraits dans le profil de l’appareil.
+
+Le bouton **+** crée un fichier Markdown à la racine du carnet actif.
+Garder le nom horodaté ou le remplacer. La création réserve immédiatement
+le fichier, même si on le laisse vide. Le crayon ouvre le texte Markdown
+complet. Les changements sont enregistrés automatiquement sur cet appareil,
+sans commit ni envoi. La coche termine l’édition. Le premier titre Markdown
+de niveau 1 sert de titre dans la liste. Changer ce titre conserve le nom du fichier.
+En mode `demo`, les modifications disparaissent à la fermeture du laboratoire.
 Un dossier ouvert manuellement reste en lecture seule. La recherche descend
 dans les sous-dossiers en ignorant les liens symboliques et les entrées
 cachées. Choisir un dossier de notes dédié. Pour l’ouvrir directement,
@@ -145,8 +158,7 @@ Pour isoler un autre essai, fournir un dossier absolu dédié avec
 `ANGOON_LAB_HOME`. Les données Android restent indépendantes.
 
 Un profil prend en charge un seul clone. Les deux plateformes partagent le
-moteur Rust, le lecteur Markdown et la recherche. L’édition et la synchronisation
-restent à développer. Après une modification de Rust ou de GTK, quitter puis
+moteur Rust, le lecteur Markdown et la recherche. Après une modification de Rust ou de GTK, quitter puis
 relancer pour recompiler la partie native.
 
 ### Dépendances et tests Linux
@@ -158,6 +170,7 @@ Xvfb. Pour tester le trousseau dans un bus D-Bus et un profil jetables,
 
 ```sh
 ./tool/lab flutter build linux --debug
+./tool/lab demo --test
 ./tool/lab env ANGOON_TEST_NATIVE=1 flutter test -j1
 ./tool/lab bash tool/test-ssh.sh
 ./tool/lab bash tool/test-keyring.sh
@@ -210,9 +223,26 @@ avec les sources Rust fournies par Nix.
 
 Le prototype accepte un seul dépôt. Après le clonage, les notes Markdown
 locales remplacent les exemples à l’écran. Les ouvertures suivantes sont
-hors ligne. La synchronisation, le changement de dépôt et l’export ne
+hors ligne. Le changement de dépôt et l’export ne
 sont pas encore disponibles. Une désinstallation supprime le dépôt local
 et la clé de cet appareil. Conserver les originaux sur le serveur.
+
+### Synchronisation manuelle
+
+**Sync** ouvre le panneau du dépôt Git. Angoon examine les fichiers locaux,
+puis vérifie la branche distante par SSH sans changer les notes. Une clé en
+lecture suffit pour récupérer les changements. L’envoi nécessite un accès
+en écriture. Si le serveur est indisponible, le commit local reste possible.
+
+**Créer un commit** inclut toutes les notes Markdown ajoutées ou modifiées
+affichées dans la liste. Relire cette liste avant validation. L’identité de
+cette première version est `Angoon <angoon@localhost>`.
+
+**GO** vérifie de nouveau le serveur puis envoie les commits ou avance la
+branche locale si elle est en retard. Aucun envoi forcé. Une divergence,
+un conflit, une suppression, des fichiers déjà indexés ou des modifications
+hors Markdown bloquent cette opération. La résolution des conflits reste
+manuelle. Après un refus d’envoi, le commit reste sur l’appareil.
 
 ### Développement du moteur
 
@@ -229,5 +259,5 @@ flutter build apk --debug --target-platform android-arm64,android-x64
 ```
 
 Le test SSH lance un serveur OpenSSH temporaire sur la boucle locale,
-avec une clé dédiée et une commande limitée à la lecture du dépôt fictif.
+avec une clé dédiée et une commande limitée au dépôt fictif.
 Il ne nécessite ni compte chez un hébergeur, ni clé SSH personnelle.

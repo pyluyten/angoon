@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start a single read-only Git server and a disposable Angoon profile.
+# Start a single isolated Git server and a disposable Angoon profile.
 set -euo pipefail
 umask 077
 mkdir -p "$HOME/.cache"
@@ -40,6 +40,7 @@ Ces notes proviennent d’un **vrai clone Git** via SSH sur cette machine.
 NOTE
   git -C "$fixture" add .
   git -C "$fixture" -c user.name=Angoon -c user.email=lab@localhost commit -qm "Carnet du laboratoire"
+  git clone -q --bare --no-local "$fixture" "$dir/remote.git"
 )
 
 export ANGOON_LAB_HOME="$dir/profile" ANGOON_SESSION_KEY=1
@@ -48,6 +49,14 @@ mkdir "$ANGOON_LAB_HOME"
 ssh-keygen -q -t ed25519 -N '' -f "$dir/host"
 user=$(id -un)
 port=$(shuf -i 20000-60000 -n 1)
+# Never execute the client command. Both operations use our disposable repo.
+cat > "$dir/serve" <<SCRIPT
+case "\$SSH_ORIGINAL_COMMAND" in
+  git-upload-pack*) exec "$(command -v git-upload-pack)" "$dir/remote.git" ;;
+  git-receive-pack*) exec "$(command -v git-receive-pack)" "$dir/remote.git" ;;
+  *) exit 1 ;;
+esac
+SCRIPT
 cat > "$dir/sshd_config" <<CONFIG
 ListenAddress 127.0.0.1
 Port $port
@@ -60,13 +69,19 @@ PasswordAuthentication no
 DisableForwarding yes
 PermitTTY no
 PermitUserRC no
-ForceCommand $(command -v git-upload-pack) $fixture
+ForceCommand /bin/sh $dir/serve
 CONFIG
 "$(command -v sshd)" -D -e -f "$dir/sshd_config" 2>"$dir/server.log" &
 server=$!
 sleep .3
 kill -0 "$server" || { cat "$dir/server.log" >&2; exit 1; }
 export ANGOON_DEMO_URL="ssh://$user@127.0.0.1:$port/fixture"
+if [[ ${1:-} == --test ]]; then
+  export ANGOON_TEST_HOST="$(ssh-keygen -lf "$dir/host.pub" | cut -d' ' -f2)"
+  flutter test --no-pub -r expanded tool/demo_test.dart
+  git -C "$dir/remote.git" show main:essai.md | grep -Fx '# Essai'
+  exit
+fi
 echo "Dans Angoon, clique sur Cloner, génère la clé puis compare cette empreinte avant de confirmer."
 ssh-keygen -lf "$dir/host.pub" | cut -d' ' -f2
 flutter run -d linux "$@"

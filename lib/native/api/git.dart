@@ -29,6 +29,20 @@ Future<HostCheck?> cloneNotes({
   approved: approved,
 );
 
+Future<SyncStatus> syncNotes({
+  required String root,
+  required SyncAction action,
+  required List<int> secret,
+  required String message,
+  required List<String> expected,
+}) => RustLib.instance.api.crateApiGitSyncNotes(
+  root: root,
+  action: action,
+  secret: secret,
+  message: message,
+  expected: expected,
+);
+
 class HostCheck {
   final String endpoint;
   final String fingerprint;
@@ -63,4 +77,41 @@ class Identity {
           runtimeType == other.runtimeType &&
           publicLine == other.publicLine &&
           secret == other.secret;
+}
+
+enum SyncAction { inspect, fetch, commit, go }
+
+class SyncStatus {
+  final String branch;
+  final List<String> changes;
+  final bool blocked;
+  final int? ahead;
+  final int? behind;
+
+  const SyncStatus({
+    required this.branch,
+    required this.changes,
+    required this.blocked,
+    this.ahead,
+    this.behind,
+  });
+
+  @override
+  int get hashCode =>
+      branch.hashCode ^
+      changes.hashCode ^
+      blocked.hashCode ^
+      ahead.hashCode ^
+      behind.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SyncStatus &&
+          runtimeType == other.runtimeType &&
+          branch == other.branch &&
+          changes == other.changes &&
+          blocked == other.blocked &&
+          ahead == other.ahead &&
+          behind == other.behind;
 }

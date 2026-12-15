@@ -56,7 +56,40 @@ class AndroidGitEngine extends NativeGitEngine {
       (await storage.invokeMethod<Uint8List>('unlock'))!;
 }
 
-abstract class NativeGitEngine implements GitEngine {
+abstract interface class SyncEngine {
+  Future<rust.SyncStatus> sync(
+    rust.SyncAction action, {
+    String message = '',
+    List<String> expected = const [],
+  });
+}
+
+abstract class NativeGitEngine implements GitEngine, SyncEngine {
+  @override
+  Future<rust.SyncStatus> sync(
+    rust.SyncAction action, {
+    String message = '',
+    List<String> expected = const [],
+  }) async {
+    await _native;
+    final path = await root;
+    final secret =
+        action == rust.SyncAction.fetch || action == rust.SyncAction.go
+        ? await unlock()
+        : Uint8List(0);
+    try {
+      return await rust.syncNotes(
+        root: path,
+        action: action,
+        secret: secret,
+        message: message,
+        expected: expected,
+      );
+    } finally {
+      clearKeyBytes(secret);
+    }
+  }
+
   // Always load the bundled library, even when launched from a source checkout.
   static final Future<void> _native = RustLib.init(
     externalLibrary: Platform.isLinux

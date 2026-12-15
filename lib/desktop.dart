@@ -1,3 +1,5 @@
+import 'editor.dart';
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -6,8 +8,12 @@ import 'package:material_ui/material_ui.dart';
 import 'clone_page.dart';
 import 'linux_engine.dart';
 import 'mobile_preview.dart';
+import 'note_store.dart';
+import 'list_preferences.dart';
+import 'main_menu.dart';
 import 'notes.dart';
 import 'reader.dart';
+import 'sync_page.dart';
 
 enum _Source { samples, clone, folder }
 
@@ -22,10 +28,29 @@ class DesktopNotebook extends StatefulWidget {
 class _DesktopNotebookState extends State<DesktopNotebook> {
   late final env = widget.environment ?? Platform.environment;
   late final engine = widget.engine ?? LinuxGitEngine.fromEnvironment(env);
+  final preferences = ListPreferences();
+  void changed() {
+    setState(() => notes.sort(preferences.order.compare));
+    if (scroll.hasClients) scroll.jumpTo(0);
+    savePreferences(context, preferences);
+  }
+
   final search = TextEditingController();
   final focus = FocusNode();
   final scroll = ScrollController();
   _Source source = _Source.samples;
+  NoteStore? store;
+  Future<void> edit([Note? note]) async {
+    final result = await editNote(context, store!, note);
+    if (!mounted) return;
+    if (result != null) {
+      selected = result.filename;
+      if (!result.matches(search.text)) search.clear();
+      reading = true;
+    }
+    await load();
+  }
+
   Directory? folder;
   Directory? clone;
   String? selected;
@@ -59,6 +84,9 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
       error = null;
     });
     try {
+      if (initial && widget.engine == null) {
+        await preferences.load(await engine.root);
+      }
       clone = await engine.notebook();
       if (!mounted) return;
       if (initial) {
@@ -80,14 +108,22 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
         reading = false;
         if (scroll.hasClients) scroll.jumpTo(0);
       }
+      store = switch (source) {
+        _Source.samples when widget.engine == null => await NoteStore.local(
+          await engine.root,
+        ),
+        _Source.clone when clone != null => NoteStore(clone!),
+        _ => null,
+      };
       notes = switch (source) {
-        _Source.samples => await loadDemoNotes(),
+        _Source.samples => await (store?.read() ?? loadDemoNotes()),
         _Source.folder => await loadRepositoryNotes(folder!, skipHidden: true),
         _Source.clone =>
           clone == null
               ? throw StateError('Le dépôt a été déplacé.')
               : await loadRepositoryNotes(clone!),
       };
+      notes.sort(preferences.order.compare);
     } catch (e) {
       notes = [];
       error = 'Lecture impossible.\n$e';
@@ -190,6 +226,26 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
+          drawer: !showList || loading
+              ? null
+              : MainMenu(
+                  preferences: preferences,
+                  changed: changed,
+                  active: switch (source) {
+                    _Source.samples => 'Carnet local',
+                    _Source.clone => 'Dépôt Git',
+                    _Source.folder => folder!.path,
+                  },
+                  books: {
+                    'Carnet local': () => load(target: _Source.samples),
+                    if (clone != null)
+                      'Dépôt Git': () => load(target: _Source.clone),
+                    if (folder != null)
+                      folder!.path: () => load(target: _Source.folder),
+                  },
+                  clone: clone == null ? openClone : null,
+                  open: openFolder,
+                ),
           body: Row(
             children: [
               if (showList)
@@ -218,7 +274,7 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final label = switch (source) {
-      _Source.samples => 'Exemples',
+      _Source.samples => 'Carnet local',
       _Source.clone => 'Dépôt Git',
       _Source.folder =>
         folder!.uri.pathSegments.where((p) => p.isNotEmpty).lastOrNull ??
@@ -228,90 +284,24 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
       color: colors.surfaceContainerLow,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.auto_stories_outlined,
-                  color: colors.primary,
-                  size: 28,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Angoon',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Aperçu mobile',
-                  icon: const Icon(Icons.phone_android_outlined),
-                  onPressed: loading || error != null
-                      ? null
-                      : () => showDialog<void>(
-                          context: context,
-                          builder: (_) => MobilePreview(
-                            notes,
-                            cloned: source == _Source.clone,
-                          ),
-                        ),
-                ),
-                IconButton(
-                  tooltip: 'Ouvrir un dossier (Ctrl+O)',
-                  onPressed: loading ? null : openFolder,
-                  icon: const Icon(Icons.folder_open_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Actualiser (F5)',
-                  onPressed: loading ? null : () => load(),
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: TextField(
-              focusNode: focus,
-              controller: search,
-              onChanged: filter,
-              onSubmitted: (_) {
-                if (active != null) select(active);
-              },
-              decoration: InputDecoration(
-                hintText: 'Rechercher',
-                filled: true,
-                fillColor: colors.surfaceContainerHigh,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: search.text.isEmpty
-                    ? Center(
-                        widthFactor: 1,
-                        child: Text(
-                          'Ctrl F',
-                          style: text.labelMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      )
-                    : IconButton(
-                        tooltip: 'Effacer',
-                        icon: const Icon(Icons.close),
-                        onPressed: () {
-                          search.clear();
-                          filter('');
-                        },
-                      ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
+          NoteToolbar(
+            search: search,
+            focus: focus,
+            onChanged: filter,
+            onSubmit: (_) {
+              if (active != null) select(active);
+            },
+            order: preferences.order,
+            onOrder: (order) {
+              preferences.order = order;
+              changed();
+            },
+            sync: source == _Source.clone && !loading
+                ? () async {
+                    await showSync(context, engine);
+                    if (mounted) await load();
+                  }
+                : null,
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 21, 20, 10),
@@ -381,16 +371,18 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            subtitle: Text(
-                              note.body
-                                  .replaceAll(RegExp(r'[*#\x60_]+'), '')
-                                  .replaceAll(RegExp(r'\s+'), ' '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodyMedium?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
+                            subtitle: !preferences.excerpts
+                                ? null
+                                : Text(
+                                    note.body
+                                        .replaceAll(RegExp(r'[*#\x60_]+'), '')
+                                        .replaceAll(RegExp(r'\s+'), ' '),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.bodyMedium?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
                           ),
                         ),
                       );
@@ -402,61 +394,45 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                Expanded(
-                  child: PopupMenuButton<_Source>(
-                    enabled: !loading,
-                    tooltip: 'Changer de carnet',
-                    onSelected: (value) => load(target: value),
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(
-                        value: _Source.samples,
-                        child: Text('Exemples'),
-                      ),
-                      if (clone != null)
-                        const PopupMenuItem(
-                          value: _Source.clone,
-                          child: Text('Dépôt Git'),
-                        ),
-                      if (folder != null)
-                        PopupMenuItem(
-                          value: _Source.folder,
-                          child: Text(folder!.path),
-                        ),
-                    ],
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.collections_bookmark_outlined,
-                            size: 19,
-                            color: colors.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Carnets',
-                              overflow: TextOverflow.ellipsis,
-                              style: text.labelLarge,
-                            ),
-                          ),
-                          const Icon(Icons.expand_more, size: 18),
-                        ],
-                      ),
-                    ),
-                  ),
+                IconButton(
+                  tooltip: 'Aperçu mobile',
+                  icon: const Icon(Icons.phone_android_outlined),
+                  onPressed: loading || error != null
+                      ? null
+                      : () =>
+                            showDialog<void>(
+                              context: context,
+                              builder: (_) => MobilePreview(
+                                notes,
+                                store: store,
+                                settings: preferences,
+                                onSync: source == _Source.clone
+                                    ? () => showSync(context, engine)
+                                    : null,
+                                cloned: source == _Source.clone,
+                              ),
+                            ).then((_) {
+                              if (mounted && store != null) load();
+                            }),
                 ),
-                const SizedBox(width: 10),
-                if (clone == null)
-                  FilledButton.icon(
-                    onPressed: loading ? null : openClone,
-                    icon: const Icon(Icons.download),
-                    label: const Text('Cloner'),
-                  )
-                else if (source != _Source.clone)
-                  TextButton(
-                    onPressed: () => load(target: _Source.clone),
-                    child: const Text('Dépôt Git'),
+                IconButton(
+                  tooltip: 'Ouvrir un dossier (Ctrl+O)',
+                  onPressed: loading ? null : openFolder,
+                  icon: const Icon(Icons.folder_open_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Actualiser (F5)',
+                  onPressed: loading ? null : () => load(),
+                  icon: const Icon(Icons.refresh),
+                ),
+                const Spacer(),
+                if (store != null)
+                  FloatingActionButton.small(
+                    heroTag: null,
+                    tooltip: 'Nouvelle note',
+                    shape: const CircleBorder(),
+                    onPressed: loading ? null : () => edit(),
+                    child: const Icon(Icons.add),
                   ),
               ],
             ),
@@ -504,6 +480,12 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
                   ),
                 ),
               ),
+              if (store != null)
+                IconButton(
+                  tooltip: 'Modifier',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: loading ? null : () => edit(note),
+                ),
               IconButton(
                 tooltip: sourceView
                     ? 'Afficher le rendu'
@@ -550,14 +532,14 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
           child: Row(
             children: [
               Icon(
-                Icons.lock_outline,
+                store == null ? Icons.lock_outline : Icons.edit_outlined,
                 size: 15,
                 color: colors.onSurfaceVariant,
               ),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  'Lecture seule',
+                  store == null ? 'Lecture seule' : 'Édition locale',
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
               ),

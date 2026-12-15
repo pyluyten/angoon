@@ -29,7 +29,7 @@ pub struct HostCheck {
 }
 
 // Accept explicit SSH URLs and the usual git@host:owner/project.git shorthand.
-fn remote(input: &str) -> Result<(String, String)> {
+pub(crate) fn remote(input: &str) -> Result<(String, String)> {
     ensure!(
         !input.chars().any(|c| c.is_whitespace() || c.is_control()),
         "Adresse SSH invalide"
@@ -162,4 +162,33 @@ pub fn clone_notes(
     }
     fs::rename(staging.path(), destination)?;
     Ok(None)
+}
+
+pub struct SyncStatus {
+    pub branch: String,
+    pub changes: Vec<String>,
+    pub blocked: bool,
+    pub ahead: Option<u32>,
+    pub behind: Option<u32>,
+}
+
+pub enum SyncAction {
+    Inspect,
+    Fetch,
+    Commit,
+    Go,
+}
+
+pub fn sync_notes(
+    root: String,
+    action: SyncAction,
+    secret: Vec<u8>,
+    message: String,
+    expected: Vec<String>,
+) -> Result<SyncStatus> {
+    let secret = Zeroizing::new(secret);
+    let _guard = GIT
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Moteur Git indisponible"))?;
+    crate::sync::run(Path::new(&root), action, &secret, &message, &expected)
 }

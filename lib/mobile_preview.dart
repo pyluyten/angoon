@@ -1,15 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'notebook.dart';
+import 'note_store.dart';
 import 'notes.dart';
+import 'list_preferences.dart';
 import 'theme.dart';
 
 /// Exercise the phone's real list and reader with the current in-memory
 /// notebook. Keep navigation, search and theme independent of the desktop.
 class MobilePreview extends StatefulWidget {
-  const MobilePreview(this.notes, {super.key, required this.cloned});
+  const MobilePreview(
+    this.notes, {
+    super.key,
+    this.store,
+    required this.cloned,
+    this.settings,
+    this.onSync,
+  });
   final List<Note> notes;
+  final NoteStore? store;
   final bool cloned;
+  final ListPreferences? settings;
+  final Future<void> Function()? onSync;
 
   @override
   State<MobilePreview> createState() => _MobilePreviewState();
@@ -73,7 +85,10 @@ class _MobilePreviewState extends State<MobilePreview> {
                       onGenerateRoute: (_) => MaterialPageRoute<void>(
                         builder: (_) => Notebook(
                           previewNotes: widget.notes,
+                          previewStore: widget.store,
                           previewCloned: widget.cloned,
+                          previewSettings: widget.settings,
+                          previewSync: widget.onSync,
                         ),
                       ),
                     ),

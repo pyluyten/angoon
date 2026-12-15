@@ -1,18 +1,45 @@
+import 'editor.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'note_store.dart';
 import 'notes.dart';
 
-class Reader extends StatelessWidget {
+class Reader extends StatefulWidget {
   final Note note;
-  const Reader(this.note, {super.key});
+  final NoteStore? store;
+  final VoidCallback? onChange;
+  const Reader(this.note, {super.key, this.store, this.onChange});
+  @override
+  State<Reader> createState() => _ReaderState();
+}
+
+class _ReaderState extends State<Reader> {
+  late Note note = widget.note;
+  Future<void> edit() async {
+    final result = await editNote(context, widget.store!, note);
+    if (!mounted) return;
+    widget.onChange?.call();
+    if (result != null) setState(() => note = result);
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(note.filename)),
+    appBar: AppBar(
+      title: Text(note.filename),
+      actions: [
+        if (widget.store != null)
+          IconButton(
+            tooltip: 'Modifier',
+            onPressed: edit,
+            icon: const Icon(Icons.edit_outlined),
+          ),
+      ],
+    ),
     body: SafeArea(child: NoteContent(note)),
   );
 }

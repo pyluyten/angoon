@@ -306,7 +306,7 @@ class _ClonePageState extends State<ClonePage> {
               const SizedBox(height: 16),
               Text(
                 widget.laboratory
-                    ? 'Clonage en lecture seule dans le profil Linux. Aucune synchronisation automatique.'
+                    ? 'Les modifications restent dans le profil Linux. Aucune synchronisation automatique.'
                     : 'Les notes seront stockées sur cet appareil dans l’espace privé d’Angoon. Aucune synchronisation automatique.',
               ),
               const SizedBox(height: 12),

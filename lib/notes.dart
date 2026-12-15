@@ -7,20 +7,35 @@ class Note {
   final String filename;
   final String title;
   final String markdown;
+  final int modified;
   final int _bodyStart;
   String get body => markdown.substring(_bodyStart).trim();
 
-  const Note(this.filename, this.title, this.markdown, [this._bodyStart = 0]);
+  const Note(
+    this.filename,
+    this.title,
+    this.markdown, [
+    this._bodyStart = 0,
+    this.modified = 0,
+  ]);
 
-  factory Note.parse(String filename, String markdown) {
+  factory Note.parse(String filename, String markdown, {int modified = 0}) {
     final heading = RegExp(r'^\s*# ([^\r\n]+)').firstMatch(markdown);
     if (heading != null) {
-      return Note(filename, heading[1]!.trim(), markdown, heading.end);
+      return Note(
+        filename,
+        heading[1]!.trim(),
+        markdown,
+        heading.end,
+        modified,
+      );
     }
     return Note(
       filename,
       filename.replaceFirst(RegExp(r'\.md$', caseSensitive: false), ''),
       markdown,
+      0,
+      modified,
     );
   }
 
@@ -70,11 +85,15 @@ List<Note> _readNotes(Directory root, bool skipHidden) {
       }
       if (entity is Directory) {
         folders.add(entity);
-      } else if (entity is File &&
-          name.toLowerCase().endsWith('.md') &&
-          entity.statSync().type == FileSystemEntityType.file) {
+      } else if (entity is File && name.toLowerCase().endsWith('.md')) {
+        final stat = entity.statSync();
+        if (stat.type != FileSystemEntityType.file) continue;
         notes.add(
-          Note.parse(entity.path.substring(offset), entity.readAsStringSync()),
+          Note.parse(
+            entity.path.substring(offset),
+            entity.readAsStringSync(),
+            modified: stat.modified.microsecondsSinceEpoch,
+          ),
         );
       }
     }

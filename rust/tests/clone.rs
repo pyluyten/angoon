@@ -1,4 +1,4 @@
-use angoon_git::api::git::{clone_notes, generate_identity};
+use angoon_git::api::git::{clone_notes, generate_identity, sync_notes, SyncAction};
 use std::{fs, net::TcpListener, process::Command, time::Duration};
 
 #[test]
@@ -53,6 +53,18 @@ fn loopback_ssh() {
     let path = p.display();
     let server = std::env::var("TEST_SSHD").unwrap();
     let upload = std::env::var("TEST_UPLOAD_PACK").unwrap();
+    let receive = std::env::var("TEST_RECEIVE_PACK").unwrap();
+    fs::write(
+        p.join("serve"),
+        format!(
+            r#"case "$SSH_ORIGINAL_COMMAND" in
+      git-upload-pack*) exec "{upload}" "{path}/fixture" ;;
+      git-receive-pack*) exec "{receive}" "{path}/fixture" ;;
+      *) exit 1 ;;
+    esac"#
+        ),
+    )
+    .unwrap();
     let start = |id| {
         let key = p.join(format!("host{id}"));
         assert!(Command::new("ssh-keygen")
@@ -61,7 +73,7 @@ fn loopback_ssh() {
             .status()
             .unwrap()
             .success());
-        let config = format!("ListenAddress 127.0.0.1\nPort {port}\nHostKey {path}/host{id}\nPidFile {path}/pid\nAuthorizedKeysFile {path}/authorized\nAllowUsers {user}\nAuthenticationMethods publickey\nPasswordAuthentication no\nDisableForwarding yes\nPermitTTY no\nForceCommand {upload} {path}/fixture\n");
+        let config = format!("ListenAddress 127.0.0.1\nPort {port}\nHostKey {path}/host{id}\nPidFile {path}/pid\nAuthorizedKeysFile {path}/authorized\nAllowUsers {user}\nAuthenticationMethods publickey\nPasswordAuthentication no\nDisableForwarding yes\nPermitTTY no\nForceCommand /bin/sh {path}/serve\n");
         fs::write(p.join("sshd_config"), config).unwrap();
         let child = Command::new(&server)
             .args(["-D", "-e", "-f"])
@@ -103,6 +115,68 @@ fn loopback_ssh() {
         fs::read_to_string(root.join("notes/test.md")).unwrap(),
         "# Bonjour"
     );
+    let sync = |action, changes| {
+        sync_notes(
+            root.display().to_string(),
+            action,
+            identity.secret.clone(),
+            "Test".into(),
+            changes,
+        )
+    };
+    assert_eq!(sync(SyncAction::Fetch, vec![]).unwrap().behind, Some(0));
+    let parent = repo.head().unwrap().peel_to_commit().unwrap();
+    fs::write(fixture.join("test.md"), "# Distant").unwrap();
+    index.add_path("test.md".as_ref()).unwrap();
+    let updated = repo.find_tree(index.write_tree().unwrap()).unwrap();
+    repo.commit(Some("HEAD"), &sig, &sig, "remote", &updated, &[&parent])
+        .unwrap();
+    assert_eq!(sync(SyncAction::Fetch, vec![]).unwrap().behind, Some(1));
+    let local = root.join("notes/test.md");
+    assert_eq!(fs::read_to_string(&local).unwrap(), "# Bonjour");
+    assert_eq!(sync(SyncAction::Go, vec![]).unwrap().behind, Some(0));
+    assert_eq!(fs::read_to_string(&local).unwrap(), "# Distant");
+    fs::write(&local, "# Local").unwrap();
+    fs::write(root.join("notes/new.md"), "Nouvelle").unwrap();
+    assert!(sync(SyncAction::Go, vec![]).is_err());
+    let changes = sync(SyncAction::Inspect, vec![]).unwrap().changes;
+    assert_eq!(changes.len(), 2);
+    assert_eq!(sync(SyncAction::Commit, changes).unwrap().ahead, Some(1));
+    repo.config()
+        .unwrap()
+        .set_str("receive.denyCurrentBranch", "refuse")
+        .unwrap();
+    assert!(sync(SyncAction::Go, vec![]).is_err());
+    assert_eq!(sync(SyncAction::Inspect, vec![]).unwrap().ahead, Some(1));
+    repo.config()
+        .unwrap()
+        .set_str("receive.denyCurrentBranch", "ignore")
+        .unwrap();
+    assert_eq!(sync(SyncAction::Go, vec![]).unwrap().ahead, Some(0));
+    assert!(repo
+        .head()
+        .unwrap()
+        .peel_to_tree()
+        .unwrap()
+        .get_name("new.md")
+        .is_some());
+    let parent = repo.head().unwrap().peel_to_commit().unwrap();
+    repo.commit(
+        Some("HEAD"),
+        &sig,
+        &sig,
+        "autre appareil",
+        &updated,
+        &[&parent],
+    )
+    .unwrap();
+    fs::write(&local, "# Brouillon").unwrap();
+    let changes = sync(SyncAction::Inspect, vec![]).unwrap().changes;
+    sync(SyncAction::Commit, changes).unwrap();
+    let diverged = sync(SyncAction::Fetch, vec![]).unwrap();
+    assert_eq!((diverged.ahead, diverged.behind), (Some(1), Some(1)));
+    assert!(sync(SyncAction::Go, vec![]).is_err());
+    assert_eq!(fs::read_to_string(&local).unwrap(), "# Brouillon");
     fs::rename(root.join("notes"), root.join("first")).unwrap();
     drop(first);
     let _second = start(2);
