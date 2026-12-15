@@ -22,7 +22,7 @@ class Angoon extends StatefulWidget {
 
 class _AngoonState extends State<Angoon> {
   late final preferences = ListPreferences(
-    onThemeChanged: (_) {
+    onThemeChanged: () {
       if (mounted) setState(() {});
     },
   );
@@ -31,8 +31,8 @@ class _AngoonState extends State<Angoon> {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Angoon',
     debugShowCheckedModeBanner: false,
-    theme: angoonTheme(Brightness.light),
-    darkTheme: angoonTheme(Brightness.dark),
+    theme: angoonTheme(Brightness.light, accent: preferences.accent),
+    darkTheme: angoonTheme(Brightness.dark, accent: preferences.accent),
     themeMode: preferences.themeMode,
     home: widget.linux
         ? DesktopNotebook(settings: preferences)

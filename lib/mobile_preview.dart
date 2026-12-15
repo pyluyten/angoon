@@ -80,7 +80,11 @@ class _MobilePreviewState extends State<MobilePreview> {
                   data: MediaQuery.of(context)
                       .copyWith(size: constraints.biggest),
                   child: Theme(
-                    data: angoonTheme(brightness, mobilePreview: true),
+                    data: angoonTheme(
+                      brightness,
+                      mobilePreview: true,
+                      accent: widget.settings?.accent ?? Accent.teal,
+                    ),
                     child: Navigator(
                       onGenerateRoute: (_) => MaterialPageRoute<void>(
                         builder: (_) => Notebook(

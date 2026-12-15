@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import 'notes.dart';
+import 'theme.dart';
 
 enum NoteOrder {
   ascending('Titre de A à Z'),
@@ -28,13 +29,21 @@ enum NoteOrder {
 
 class ListPreferences {
   ListPreferences({this.onThemeChanged});
-  final ValueChanged<ThemeMode>? onThemeChanged;
+  final VoidCallback? onThemeChanged;
   ThemeMode _themeMode = ThemeMode.system;
   ThemeMode get themeMode => _themeMode;
   set themeMode(ThemeMode mode) {
     if (_themeMode == mode) return;
     _themeMode = mode;
-    onThemeChanged?.call(mode);
+    onThemeChanged?.call();
+  }
+
+  Accent _accent = Accent.teal;
+  Accent get accent => _accent;
+  set accent(Accent value) {
+    if (_accent == value) return;
+    _accent = value;
+    onThemeChanged?.call();
   }
 
   NoteOrder order = NoteOrder.ascending;
@@ -57,6 +66,11 @@ class ListPreferences {
               .where((m) => m.name == lines.elementAtOrNull(2))
               .firstOrNull ??
           ThemeMode.system;
+      accent =
+          Accent.values
+              .where((a) => a.name == lines.elementAtOrNull(3))
+              .firstOrNull ??
+          Accent.teal;
     } on IOException {
       // First launch or a profile without readable preferences.
     } on FormatException {
@@ -67,7 +81,8 @@ class ListPreferences {
   Future<void> save() {
     final file = _file;
     if (file == null) return Future.value();
-    final data = '${order.name}\n$excerpts\n${themeMode.name}\n';
+    final data =
+        '${order.name}\n$excerpts\n${themeMode.name}\n${accent.name}\n';
     final write = _pending.then((_) async {
       await file.parent.create(recursive: true);
       await file.writeAsString(data, flush: true);

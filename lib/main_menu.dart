@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'list_preferences.dart';
+import 'theme.dart';
 
 class NoteToolbar extends StatelessWidget {
   const NoteToolbar({
@@ -215,6 +216,39 @@ class MainMenu extends StatelessWidget {
                                 return;
                               }
                               update(() => preferences.themeMode = mode);
+                              changed();
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<Accent>(
+                            initialValue: preferences.accent,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Couleur d’accent',
+                            ),
+                            items: [
+                              for (final accent in Accent.values)
+                                DropdownMenuItem(
+                                  value: accent,
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.circle,
+                                        color: accent.color,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(accent.label),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                            onChanged: (accent) {
+                              if (accent == null ||
+                                  accent == preferences.accent) {
+                                return;
+                              }
+                              update(() => preferences.accent = accent);
                               changed();
                             },
                           ),

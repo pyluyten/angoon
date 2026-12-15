@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:angoon/main.dart';
+import 'package:angoon/theme.dart';
 import 'package:angoon/list_preferences.dart';
 import 'package:angoon/notes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,15 +16,18 @@ void main() {
     settings.order = NoteOrder.recent;
     settings.excerpts = false;
     settings.themeMode = ThemeMode.dark;
+    settings.accent = Accent.purple;
     await settings.save();
     final restored = ListPreferences();
     await restored.load(dir.path);
     expect(restored.order, NoteOrder.recent);
     expect(restored.excerpts, isFalse);
     expect(restored.themeMode, ThemeMode.dark);
+    expect(restored.accent, Accent.purple);
     await File('${dir.path}/list-settings').writeAsString('recent\nfalse\n');
     await restored.load(dir.path);
     expect(restored.themeMode, ThemeMode.system);
+    expect(restored.accent, Accent.teal);
     expect(restored.excerpts, isFalse);
   });
 
@@ -46,7 +50,23 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Color primary() =>
+        Theme.of(tester.element(find.byType(AlertDialog))).colorScheme.primary;
+    final original = primary();
+    await tester.tap(find.byType(DropdownButtonFormField<Accent>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Red').last);
+    await tester.pumpAndSettle();
+    expect(primary(), isNot(original));
+    expect(
+      primary(),
+      angoonTheme(Brightness.light, accent: Accent.red).colorScheme.primary,
+    );
     await choose('Sombre');
+    expect(
+      primary(),
+      angoonTheme(Brightness.dark, accent: Accent.red).colorScheme.primary,
+    );
     expect(current(), Brightness.dark);
     await choose('Clair');
     platform.platformBrightnessTestValue = Brightness.dark;
