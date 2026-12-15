@@ -119,6 +119,7 @@ class NoteContent extends StatelessWidget {
                     color: colors.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(10),
                   ),
+                  blockquote: paragraph,
                   blockquoteDecoration: BoxDecoration(
                     color: colors.surfaceContainer,
                     border: Border(

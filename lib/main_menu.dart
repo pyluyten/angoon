@@ -185,14 +185,49 @@ class MainMenu extends StatelessWidget {
                     builder: (ctx, update) => AlertDialog(
                       title: const Text('Paramètres'),
                       scrollable: true,
-                      content: SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Afficher les extraits'),
-                        value: preferences.excerpts,
-                        onChanged: (value) {
-                          update(() => preferences.excerpts = value);
-                          changed();
-                        },
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          DropdownButtonFormField<ThemeMode>(
+                            initialValue: preferences.themeMode,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Thème',
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                value: ThemeMode.system,
+                                child: Text('Auto (système)'),
+                              ),
+                              DropdownMenuItem(
+                                value: ThemeMode.light,
+                                child: Text('Clair'),
+                              ),
+                              DropdownMenuItem(
+                                value: ThemeMode.dark,
+                                child: Text('Sombre'),
+                              ),
+                            ],
+                            onChanged: (mode) {
+                              if (mode == null ||
+                                  mode == preferences.themeMode) {
+                                return;
+                              }
+                              update(() => preferences.themeMode = mode);
+                              changed();
+                            },
+                          ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Afficher les extraits'),
+                            value: preferences.excerpts,
+                            onChanged: (value) {
+                              update(() => preferences.excerpts = value);
+                              changed();
+                            },
+                          ),
+                        ],
                       ),
                       actions: [
                         TextButton(

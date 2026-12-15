@@ -44,6 +44,23 @@ void main() {
       MaterialApp(theme: ThemeData.dark(), home: Reader(note)),
     );
     await tester.pumpAndSettle();
+    final quote = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .firstWhere(
+          (w) => w.text.toPlainText().contains('Garder un fichier par note'),
+        );
+    final colors = Theme.of(tester.element(find.byType(Reader))).colorScheme;
+    Color? color;
+    void visit(InlineSpan span, Color? inherited) {
+      final current = span.style?.color ?? inherited;
+      if (span is TextSpan) {
+        if (span.text?.contains('Garder un fichier') ?? false) color = current;
+        span.children?.forEach((child) => visit(child, current));
+      }
+    }
+
+    visit(quote.text, null);
+    expect(color, colors.onSurface);
     expect(find.byType(Table), findsOneWidget);
     expect(find.byIcon(Icons.check_box), findsOneWidget);
     expect(find.byIcon(Icons.check_box_outline_blank), findsNWidgets(2));

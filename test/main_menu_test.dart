@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:angoon/notebook.dart';
+import 'package:angoon/main.dart';
 import 'package:angoon/list_preferences.dart';
 import 'package:angoon/notes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,11 +14,49 @@ void main() {
     await settings.load(dir.path);
     settings.order = NoteOrder.recent;
     settings.excerpts = false;
+    settings.themeMode = ThemeMode.dark;
     await settings.save();
     final restored = ListPreferences();
     await restored.load(dir.path);
     expect(restored.order, NoteOrder.recent);
     expect(restored.excerpts, isFalse);
+    expect(restored.themeMode, ThemeMode.dark);
+    await File('${dir.path}/list-settings').writeAsString('recent\nfalse\n');
+    await restored.load(dir.path);
+    expect(restored.themeMode, ThemeMode.system);
+    expect(restored.excerpts, isFalse);
+  });
+
+  testWidgets('Le thème suit les paramètres puis le système', (tester) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpWidget(const Angoon());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
+    Brightness current() =>
+        Theme.of(tester.element(find.byType(AlertDialog))).brightness;
+    Future<void> choose(String label) async {
+      await tester.tap(find.byType(DropdownButtonFormField<ThemeMode>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await choose('Sombre');
+    expect(current(), Brightness.dark);
+    await choose('Clair');
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(current(), Brightness.light);
+    await choose('Auto (système)');
+    expect(current(), Brightness.dark);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(current(), Brightness.light);
   });
 
   testWidgets('Tri et navigation depuis le tiroir sur petit écran', (

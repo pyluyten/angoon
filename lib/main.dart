@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import 'desktop.dart';
+import 'list_preferences.dart';
 import 'notebook.dart';
 import 'theme.dart';
 
@@ -11,9 +12,20 @@ export 'reader.dart' show Reader;
 
 void main() => runApp(Angoon(linux: Platform.isLinux));
 
-class Angoon extends StatelessWidget {
+class Angoon extends StatefulWidget {
   final bool linux;
   const Angoon({super.key, this.linux = false});
+
+  @override
+  State<Angoon> createState() => _AngoonState();
+}
+
+class _AngoonState extends State<Angoon> {
+  late final preferences = ListPreferences(
+    onThemeChanged: (_) {
+      if (mounted) setState(() {});
+    },
+  );
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -21,6 +33,9 @@ class Angoon extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: angoonTheme(Brightness.light),
     darkTheme: angoonTheme(Brightness.dark),
-    home: linux ? const DesktopNotebook() : const Notebook(),
+    themeMode: preferences.themeMode,
+    home: widget.linux
+        ? DesktopNotebook(settings: preferences)
+        : Notebook(previewSettings: preferences),
   );
 }

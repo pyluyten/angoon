@@ -18,8 +18,14 @@ import 'sync_page.dart';
 enum _Source { samples, clone, folder }
 
 class DesktopNotebook extends StatefulWidget {
-  const DesktopNotebook({super.key, this.environment, this.engine});
+  const DesktopNotebook({
+    super.key,
+    this.environment,
+    this.engine,
+    this.settings,
+  });
   final LinuxGitEngine? engine;
+  final ListPreferences? settings;
   final Map<String, String>? environment;
   @override
   State<DesktopNotebook> createState() => _DesktopNotebookState();
@@ -28,7 +34,7 @@ class DesktopNotebook extends StatefulWidget {
 class _DesktopNotebookState extends State<DesktopNotebook> {
   late final env = widget.environment ?? Platform.environment;
   late final engine = widget.engine ?? LinuxGitEngine.fromEnvironment(env);
-  final preferences = ListPreferences();
+  late final preferences = widget.settings ?? ListPreferences();
   void changed() {
     setState(() => notes.sort(preferences.order.compare));
     if (scroll.hasClients) scroll.jumpTo(0);
