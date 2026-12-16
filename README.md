@@ -256,6 +256,28 @@ avec les sources Rust fournies par Nix.
 Une désinstallation Android supprime les carnets locaux et leurs clés.
 Envoyer les modifications à conserver au préalable.
 
+### Consulter les carnets depuis Android
+
+Dans une autre application, choisir **Ouvrir un fichier**, puis **☰ → Angoon**
+dans le sélecteur système. Le premier niveau contient tous les carnets
+présents sur le téléphone. Les dossiers conservent leur arborescence.
+Seules les notes Markdown sont proposées. Le fournisseur refuse toute
+écriture, même quand l’interface Flutter est fermée. Il exclut les éléments
+cachés, les liens symboliques et les fichiers internes du profil.
+
+Le sélecteur transmet l’accès choisi à l’application destinataire. Une
+application peut conserver une autorisation de lecture et enregistrer sa
+propre copie. Préférer un fichier à un dossier pour limiter cet accès.
+Si Angoon n’apparaît pas, vérifier que l’application utilise le sélecteur
+Android et accepte les fichiers Markdown (`text/markdown`), `text/*` ou
+tous les fichiers. Les applications demandant uniquement `text/plain`
+peuvent masquer les notes.
+
+Pour envoyer un instantané, ouvrir une note dans Angoon et toucher
+**Partager → Partager le texte** ou **Partager le fichier .md**. Le second
+choix crée une copie temporaire dans le cache. Les modifications de cette
+copie ne remontent jamais au carnet.
+
 ### Synchronisation manuelle
 
 **Sync** ouvre le panneau du dépôt Git. Angoon examine les fichiers locaux,

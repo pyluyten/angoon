@@ -45,6 +45,18 @@ class AndroidGitEngine extends NativeGitEngine {
   static const storage = MethodChannel('angoon/storage');
 
   @override
+  Future<HostFingerprint?> clone(
+    String address,
+    String branch, {
+    String? approved,
+  }) async {
+    if (approved == null) {
+      await storage.invokeMethod<void>('prepareClone', _scope);
+    }
+    return super.clone(address, branch, approved: approved);
+  }
+
+  @override
   Future<String> get root async =>
       (await storage.invokeMethod<String>('root', _scope))!;
 

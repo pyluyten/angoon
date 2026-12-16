@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'editor.dart';
+import 'git_engine.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -27,11 +30,38 @@ class _ReaderState extends State<Reader> {
     if (result != null) setState(() => note = result);
   }
 
+  Future<void> share(bool file) async {
+    try {
+      await AndroidGitEngine.storage.invokeMethod<void>('share', {
+        'text': note.markdown,
+        if (file) 'file': note.filename.split('/').last,
+      });
+    } on PlatformException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible de partager cette note.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(note.filename),
       actions: [
+        if (Platform.isAndroid)
+          PopupMenuButton<bool>(
+            tooltip: 'Partager une copie',
+            icon: const Icon(Icons.share_outlined),
+            onSelected: share,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: false, child: Text('Partager le texte')),
+              PopupMenuItem(
+                value: true,
+                child: Text('Partager le fichier .md'),
+              ),
+            ],
+          ),
         if (widget.store != null)
           IconButton(
             tooltip: 'Modifier',

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import 'editor.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +92,11 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
     store = cloned
         ? NoteStore(directory!)
         : await NoteStore.local(await engine.root);
+    try {
+      await AndroidGitEngine.storage.invokeMethod<void>('documentsChanged');
+    } on PlatformException {
+      // A picker refresh failure must not block reading local notes.
+    }
     return store!.read();
   }
 

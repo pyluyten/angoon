@@ -1,5 +1,8 @@
 package com.example.angoon
 
+import android.content.ClipData
+import android.content.Intent
+import androidx.core.content.FileProvider
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -28,6 +31,27 @@ class MainActivity : FlutterActivity() {
                 val root = if (id == null) profile else File(profile, "repositories/$id")
                 val vault = IdentityVault(AtomicFile(File(root, "identity.bin")), id)
                 when (call.method) {
+                    "prepareClone" -> {
+                        AngoonDocumentsProvider.prepareClone(root)
+                        result.success(null)
+                    }
+                    "documentsChanged" -> {
+                        AngoonDocumentsProvider.changed(applicationContext)
+                        result.success(null)
+                    }
+                    "share" -> {
+                        val content = requireNotNull(call.argument<String>("text"))
+                        val name = call.argument<String>("file")
+                        val intent = share(content, name)
+                        runOnUiThread {
+                            try {
+                                startActivity(Intent.createChooser(intent, "Partager une copie"))
+                                result.success(null)
+                            } catch (_: Exception) {
+                                result.error("share", "Partage impossible.", null)
+                            }
+                        }
+                    }
                     "root" -> result.success(root.absolutePath)
                     "public" -> result.success(vault.publicLine())
                     "create" -> {
@@ -46,9 +70,29 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             } catch (_: Exception) {
-                result.error("vault", "Accès à la clé SSH impossible. Clé existante conservée.", null)
+                if (call.method == "share") result.error("share", "Partage impossible.", null)
+                else result.error("vault", "Accès à la clé SSH impossible. Clé existante conservée.", null)
             }
         }
+    }
+
+    private fun share(text: String, name: String?): Intent {
+        val intent = Intent(Intent.ACTION_SEND)
+        if (name == null) return intent.setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        require(name == File(name).name && name.endsWith(".md", ignoreCase = true))
+        val copies = File(cacheDir, "shared-notes")
+        copies.mkdirs()
+        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        copies.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.deleteRecursively() }
+        val folder = File(copies, java.util.UUID.randomUUID().toString())
+        check(folder.mkdir())
+        val copy = File(folder, name)
+        copy.writeText(text)
+        val uri = FileProvider.getUriForFile(this, "$packageName.copies", copy)
+        intent.type = "text/markdown"
+        intent.putExtra(Intent.EXTRA_STREAM, uri)
+        intent.clipData = ClipData.newUri(contentResolver, name, uri)
+        return intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 }
 
