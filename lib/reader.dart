@@ -23,6 +23,10 @@ class Reader extends StatefulWidget {
 
 class _ReaderState extends State<Reader> {
   late Note note = widget.note;
+  bool get tapToEdit =>
+      widget.store != null &&
+      Theme.of(context).platform == TargetPlatform.android;
+
   Future<void> edit() async {
     final result = await editNote(context, widget.store!, note);
     if (!mounted) return;
@@ -62,7 +66,7 @@ class _ReaderState extends State<Reader> {
               ),
             ],
           ),
-        if (widget.store != null)
+        if (widget.store != null && !tapToEdit)
           IconButton(
             tooltip: 'Modifier',
             onPressed: edit,
@@ -70,13 +74,27 @@ class _ReaderState extends State<Reader> {
           ),
       ],
     ),
-    body: SafeArea(child: NoteContent(note)),
+    body: SafeArea(child: NoteContent(note, onEdit: tapToEdit ? edit : null)),
   );
 }
 
 class NoteContent extends StatelessWidget {
   final Note note;
-  const NoteContent(this.note, {super.key});
+  final VoidCallback? onEdit;
+  const NoteContent(this.note, {super.key, this.onEdit});
+
+  Widget selectable(Widget content) => SelectionArea(
+    child: onEdit == null
+        ? content
+        : Semantics(
+            onTapHint: 'Modifier la note',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onEdit,
+              child: content,
+            ),
+          ),
+  );
 
   Future<void> openLink(BuildContext context, String? href) async {
     final uri = Uri.tryParse(href ?? '');
@@ -114,8 +132,8 @@ class NoteContent extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 720),
           child: SizedBox(
             width: double.infinity,
-            child: SelectionArea(
-              child: MarkdownBody(
+            child: selectable(
+              MarkdownBody(
                 data: '# ${note.title}\n\n${note.body}',
                 extensionSet: md.ExtensionSet.gitHubFlavored,
                 onTapLink: (_, href, _) => openLink(context, href),

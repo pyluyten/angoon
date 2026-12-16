@@ -169,7 +169,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bonjour'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Modifier'));
+    expect(find.byTooltip('Modifier'), findsNothing);
+    await tester.tap(find.text('Bonjour', findRichText: true));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '# Salut');
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
