@@ -44,6 +44,23 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  // Resolve the icon from the relocatable bundle, regardless of the cwd.
+  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+  if (executable != nullptr) {
+    g_autofree gchar* bundle = g_path_get_dirname(executable);
+    g_autofree gchar* icon = g_build_filename(
+        bundle, "data", "flutter_assets", "assets", "branding", "angoon.png",
+        nullptr);
+    // Keep the X11 window property below the maximum request size.
+    g_autoptr(GError) icon_error = nullptr;
+    g_autoptr(GdkPixbuf) pixbuf = gdk_pixbuf_new_from_file_at_scale(
+        icon, 128, 128, TRUE, &icon_error);
+    if (pixbuf != nullptr) {
+      gtk_window_set_icon(window, pixbuf);
+    } else {
+      g_warning("Cannot load Angoon icon: %s", icon_error->message);
+    }
+  }
   gtk_window_set_default_size(window, 1160, 760);
   gtk_widget_set_size_request(GTK_WIDGET(window), 340, 360);
 

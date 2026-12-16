@@ -9,6 +9,7 @@ import 'repositories.dart';
 import 'repository_actions.dart';
 import 'git_engine.dart';
 import 'note_store.dart';
+import 'note_selection.dart';
 import 'list_preferences.dart';
 import 'main_menu.dart';
 import 'notes.dart';
@@ -33,7 +34,7 @@ class Notebook extends StatefulWidget {
   State<Notebook> createState() => _NotebookState();
 }
 
-class _NotebookState extends State<Notebook> {
+class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
   late final AndroidGitEngine engine = AndroidGitEngine();
   late final books = Repositories(engine);
   NoteStore? store;
@@ -128,7 +129,7 @@ class _NotebookState extends State<Notebook> {
         final ready = snapshot.connectionState == ConnectionState.done;
         final preview = widget.previewNotes != null;
         return Scaffold(
-          drawer: !ready
+          drawer: selecting || !ready
               ? null
               : MainMenu(
                   preferences: preferences,
@@ -162,7 +163,8 @@ class _NotebookState extends State<Notebook> {
                       ? openClone
                       : null,
                 ),
-          floatingActionButton: ready && snapshot.hasData && store != null
+          floatingActionButton:
+              !selecting && ready && snapshot.hasData && store != null
               ? FloatingActionButton(
                   heroTag: null,
                   tooltip: 'Nouvelle note',
@@ -174,25 +176,28 @@ class _NotebookState extends State<Notebook> {
           body: SafeArea(
             child: Column(
               children: [
-                NoteToolbar(
-                  search: search,
-                  onChanged: (_) => setState(() {}),
-                  order: preferences.order,
-                  onOrder: (order) {
-                    preferences.order = order;
-                    changed();
-                  },
-                  sync:
-                      ready &&
-                          cloned &&
-                          (!preview || widget.previewSync != null)
-                      ? () async {
-                          await (widget.previewSync?.call() ??
-                              showSync(context, books.current));
-                          refresh();
-                        }
-                      : null,
-                ),
+                if (selecting)
+                  selectionBar(store!, cloned, refresh)
+                else
+                  NoteToolbar(
+                    search: search,
+                    onChanged: (_) => setState(() {}),
+                    order: preferences.order,
+                    onOrder: (order) {
+                      preferences.order = order;
+                      changed();
+                    },
+                    sync:
+                        ready &&
+                            cloned &&
+                            (!preview || widget.previewSync != null)
+                        ? () async {
+                            await (widget.previewSync?.call() ??
+                                showSync(context, books.current));
+                            refresh();
+                          }
+                        : null,
+                  ),
                 Expanded(
                   child: Builder(
                     builder: (context) {
@@ -241,6 +246,14 @@ class _NotebookState extends State<Notebook> {
                                     itemBuilder: (context, i) {
                                       final note = results[i];
                                       return ListTile(
+                                        onLongPress: store == null
+                                            ? null
+                                            : () => toggleNote(note),
+                                        selected: marked(note),
+                                        selectedTileColor:
+                                            colors.secondaryContainer,
+                                        selectedColor:
+                                            colors.onSecondaryContainer,
                                         contentPadding:
                                             const EdgeInsets.symmetric(
                                               horizontal: 20,
@@ -262,23 +275,33 @@ class _NotebookState extends State<Notebook> {
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
-                                        trailing: Icon(
-                                          Icons.chevron_right,
-                                          color: colors.outline,
-                                        ),
-                                        onTap: () {
-                                          FocusScope.of(context).unfocus();
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute<void>(
-                                              builder: (_) => Reader(
-                                                note,
-                                                store: store,
-                                                onChange: refresh,
+                                        trailing: selecting
+                                            ? Icon(
+                                                marked(note)
+                                                    ? Icons.check_circle
+                                                    : Icons
+                                                          .radio_button_unchecked,
+                                              )
+                                            : Icon(
+                                                Icons.chevron_right,
+                                                color: colors.outline,
                                               ),
-                                            ),
-                                          );
-                                        },
+                                        onTap: selecting
+                                            ? () => toggleNote(note)
+                                            : () {
+                                                FocusScope.of(context)
+                                                    .unfocus();
+                                                Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute<void>(
+                                                    builder: (_) => Reader(
+                                                      note,
+                                                      store: store,
+                                                      onChange: refresh,
+                                                    ),
+                                                  ),
+                                                );
+                                              },
                                       );
                                     },
                                   ),

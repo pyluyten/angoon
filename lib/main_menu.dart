@@ -3,6 +3,22 @@ import 'package:material_ui/material_ui.dart';
 import 'list_preferences.dart';
 import 'theme.dart';
 
+class _AngoonIcon extends StatelessWidget {
+  const _AngoonIcon(this.size);
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(size * .22),
+    child: Image.asset(
+      'assets/branding/angoon.png',
+      width: size,
+      height: size,
+      excludeFromSemantics: true,
+    ),
+  );
+}
+
 class NoteToolbar extends StatelessWidget {
   const NoteToolbar({
     super.key,
@@ -128,11 +144,7 @@ class MainMenu extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 22, 10, 30),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.auto_stories_outlined,
-                    color: theme.colorScheme.primary,
-                    size: 30,
-                  ),
+                  const _AngoonIcon(40),
                   const SizedBox(width: 14),
                   Text('Angoon', style: theme.textTheme.headlineSmall),
                 ],
@@ -313,7 +325,7 @@ class MainMenu extends StatelessWidget {
                 showAboutDialog(
                   context: context,
                   applicationName: 'Angoon',
-                  applicationIcon: const Icon(Icons.auto_stories_outlined),
+                  applicationIcon: const _AngoonIcon(56),
                   children: [
                     const Text(
                       'Carnet de notes Markdown hors ligne avec synchronisation Git manuelle.',

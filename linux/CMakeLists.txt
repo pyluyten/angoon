@@ -148,3 +148,8 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+# Optional desktop integration for this local build (make install-launcher).
+configure_file(angoon.desktop.in "${PROJECT_BINARY_DIR}/${APPLICATION_ID}.desktop" @ONLY)
+install(FILES "${PROJECT_BINARY_DIR}/${APPLICATION_ID}.desktop"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" COMPONENT Runtime)

@@ -8,6 +8,13 @@ import 'package:material_ui/material_ui.dart';
 
 class MemoryStore extends NoteStore {
   MemoryStore() : super(Directory('.'));
+  @override
+  Future<void> deleteNotes(List<Note> notes) async {
+    for (final note in notes) {
+      entries.remove(note.filename);
+    }
+  }
+
   int writes = 0;
   final entries = <String, Note>{};
   @override
@@ -52,6 +59,88 @@ void main() {
       );
     },
   );
+
+  test('Recherche sur le titre seul et les noms accentués', () {
+    const note = Note('projet/École.md', 'Idées de Noël', 'Contenu');
+    expect(note.matches(' idees DE noel '), isTrue);
+    expect(note.matches('ecole'), isTrue);
+    expect(note.matches('CONTENU'), isTrue);
+    expect(note.matches('autre'), isFalse);
+  });
+
+  test(
+    'Refuser tout le lot si une note a changé, ne pas suivre les liens',
+    () async {
+      final root = await Directory.systemTemp.createTemp('angoon-delete-');
+      addTearDown(() => root.delete(recursive: true));
+      final store = NoteStore(root);
+      final first = await store.create('première');
+      final last = await store.create('dernière');
+      await store.save(last, 'modifié');
+      await expectLater(
+        store.deleteNotes([first, last]),
+        throwsFormatException,
+      );
+      expect((await store.read()).length, 2);
+      await Link('${root.path}/lien.md').create('${root.path}/première.md');
+      await expectLater(
+        store.deleteNotes([Note.parse('lien.md', '')]),
+        throwsFormatException,
+      );
+      await store.deleteNotes(await store.read());
+      expect(await store.read(), isEmpty);
+    },
+  );
+
+  testWidgets('Appui long, retour, annulation et suppression filtrée', (
+    t,
+  ) async {
+    final store = MemoryStore();
+    for (final name in ['Idées A', 'Idées B', 'Autre']) {
+      await store.create(name);
+    }
+    await t.pumpWidget(
+      MaterialApp(
+        home: Notebook(previewNotes: const [], previewStore: store),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'idees');
+    await t.pumpAndSettle();
+    expect(find.text('Autre'), findsNothing);
+    await t.longPress(find.text('Idées A'));
+    await t.pumpAndSettle();
+    expect(find.text('1 sélectionnée'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Supprimer la sélection'), findsNothing);
+    await t.longPress(find.text('Idées A'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Idées B'));
+    await t.pumpAndSettle();
+    expect(find.text('2 sélectionnées'), findsOneWidget);
+    for (final action in ['Annuler', 'Supprimer']) {
+      expect(store.entries.length, 3);
+      await t.tap(find.byTooltip('Supprimer la sélection'));
+      await t.pumpAndSettle();
+      expect(find.text('Idées B.md'), findsOneWidget);
+      await t.tap(find.text(action));
+      await t.pumpAndSettle();
+    }
+    expect(store.entries.keys, ['Autre.md']);
+    expect(find.text('Aucune note trouvée'), findsOneWidget);
+    await t.tap(find.byTooltip('Effacer'));
+    await t.pumpAndSettle();
+    expect(find.text('Autre'), findsOneWidget);
+    await t.longPress(find.text('Autre'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Supprimer la sélection'));
+    await t.pumpAndSettle();
+    expect(find.text('Supprimer cette note ?'), findsOneWidget);
+    await t.tap(find.text('Supprimer'));
+    await t.pumpAndSettle();
+    expect(store.entries, isEmpty);
+  });
 
   testWidgets('Création et modification sur mobile', (tester) async {
     final store = MemoryStore();

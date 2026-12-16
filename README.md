@@ -52,6 +52,9 @@ make demo
 Vérifier la ligne Linux de [Flutter Doctor](https://docs.flutter.dev/platform-integration/linux/setup).
 Les avertissements Android n’empêchent pas de développer pour Linux.
 Le binaire debug x86-64 se trouve dans `build/linux/x64/debug/bundle/angoon`.
+La commande facultative `make install-launcher` ajoute Angoon au menu des
+applications Linux de l’utilisateur. Le lanceur pointe vers cette compilation
+debug. Relancer la commande après un déplacement du projet.
 Garder le dossier `bundle` complet si on déplace le binaire.
 
 `make run` lance le profil persistant et `make demo` lance le serveur
@@ -123,6 +126,14 @@ Dans **Paramètres**, on peut masquer les extraits. Le bouton de tri à droite
 de la recherche classe les notes par titre ou par date de modification locale.
 Un clonage peut modifier ces dates. Angoon conserve le tri et l’affichage
 des extraits dans le profil de l’appareil.
+
+La recherche inclut le titre, le chemin et le texte Markdown. Dans les titres
+et les chemins, `idees` retrouve aussi « Idées ». Un appui long sur une note
+active la sélection. Toucher les autres notes à ajouter ou à retirer, puis
+la corbeille pour vérifier les chemins avant de confirmer. Retour ou Échap
+quitte la sélection. La suppression des fichiers est locale et immédiate
+après confirmation. Pour un dépôt, la publier avec **Créer un commit** puis
+**GO** dans **Sync**.
 
 Le bouton **+** crée un fichier Markdown à la racine du carnet actif.
 Garder le nom horodaté ou le remplacer. La création réserve immédiatement
@@ -252,7 +263,7 @@ puis vérifie la branche distante par SSH sans changer les notes. Une clé en
 lecture suffit pour récupérer les changements. L’envoi nécessite un accès
 en écriture. Si le serveur est indisponible, le commit local reste possible.
 
-**Créer un commit** inclut toutes les notes Markdown ajoutées ou modifiées
+**Créer un commit** inclut toutes les notes Markdown ajoutées, modifiées ou supprimées
 affichées dans la liste. Relire cette liste avant validation. L’identité de
 cette première version est `Angoon <angoon@localhost>`.
 

@@ -50,6 +50,10 @@ void main() {
     expect(books.names, [legacyBook, 'Deuxième']);
     final store = NoteStore(Directory('$root/notes'));
     await store.save(await store.create('essai'), '# Essai');
+    final deleted = (await store.read()).singleWhere(
+      (note) => note.filename == 'accueil.md',
+    );
+    await store.deleteNotes([deleted]);
     Future<SyncStatus> sync(
       SyncAction action, {
       List<String> changes = const [],
@@ -61,10 +65,11 @@ void main() {
       expected: changes,
     );
     final status = await sync(SyncAction.fetch);
-    expect(status.changes, ['+ essai.md']);
+    expect(status.changes, ['D accueil.md', '+ essai.md']);
     expect((await sync(SyncAction.commit, changes: status.changes)).ahead, 1);
     expect((await sync(SyncAction.go)).ahead, 0);
     expect(await File('$otherRoot/notes/essai.md').exists(), false);
+    expect(await File('$otherRoot/notes/accueil.md').exists(), true);
     await books.remove('Deuxième');
     expect(books.active, legacyBook);
     expect(await File('$root/notes/essai.md').readAsString(), '# Essai');

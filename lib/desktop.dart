@@ -11,6 +11,7 @@ import 'repository_actions.dart';
 import 'linux_engine.dart';
 import 'mobile_preview.dart';
 import 'note_store.dart';
+import 'note_selection.dart';
 import 'list_preferences.dart';
 import 'main_menu.dart';
 import 'notes.dart';
@@ -33,7 +34,8 @@ class DesktopNotebook extends StatefulWidget {
   State<DesktopNotebook> createState() => _DesktopNotebookState();
 }
 
-class _DesktopNotebookState extends State<DesktopNotebook> {
+class _DesktopNotebookState extends State<DesktopNotebook>
+    with NoteSelection<DesktopNotebook> {
   late final env = widget.environment ?? Platform.environment;
   late final engine = widget.engine ?? LinuxGitEngine.fromEnvironment(env);
   late final preferences = widget.settings ?? ListPreferences();
@@ -216,36 +218,41 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
     final note =
         results.where((n) => n.filename == selected).firstOrNull ??
         results.firstOrNull;
-    final showList = wide || !reading || note == null;
+    final showList = selecting || wide || !reading || note == null;
     return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
-          setState(() {
-            reading = false;
-          });
-          focus.requestFocus();
-          search.selection = TextSelection(
-            baseOffset: 0,
-            extentOffset: search.text.length,
-          );
-        },
-        const SingleActivator(LogicalKeyboardKey.keyO, control: true):
-            openFolder,
-        const SingleActivator(LogicalKeyboardKey.f5): () => load(),
-        const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (!wide && reading) {
-            setState(() => reading = false);
-            return;
-          }
-          search.clear();
-          filter('');
-          focus.unfocus();
-        },
-      },
+      bindings: selecting
+          ? {const SingleActivator(LogicalKeyboardKey.escape): cancelSelection}
+          : {
+              const SingleActivator(
+                LogicalKeyboardKey.keyF,
+                control: true,
+              ): () {
+                setState(() {
+                  reading = false;
+                });
+                focus.requestFocus();
+                search.selection = TextSelection(
+                  baseOffset: 0,
+                  extentOffset: search.text.length,
+                );
+              },
+              const SingleActivator(LogicalKeyboardKey.keyO, control: true):
+                  openFolder,
+              const SingleActivator(LogicalKeyboardKey.f5): () => load(),
+              const SingleActivator(LogicalKeyboardKey.escape): () {
+                if (!wide && reading) {
+                  setState(() => reading = false);
+                  return;
+                }
+                search.clear();
+                filter('');
+                focus.unfocus();
+              },
+            },
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          drawer: !showList || loading
+          drawer: selecting || !showList || loading
               ? null
               : MainMenu(
                   preferences: preferences,
@@ -323,25 +330,31 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
       color: colors.surfaceContainerLow,
       child: Column(
         children: [
-          NoteToolbar(
-            search: search,
-            focus: focus,
-            onChanged: filter,
-            onSubmit: (_) {
-              if (active != null) select(active);
-            },
-            order: preferences.order,
-            onOrder: (order) {
-              preferences.order = order;
-              changed();
-            },
-            sync: source == _Source.clone && !loading
-                ? () async {
-                    await showSync(context, books.current);
-                    if (mounted) await load();
-                  }
-                : null,
-          ),
+          if (selecting)
+            selectionBar(store!, source == _Source.clone, () {
+              reading = false;
+              load();
+            })
+          else
+            NoteToolbar(
+              search: search,
+              focus: focus,
+              onChanged: filter,
+              onSubmit: (_) {
+                if (active != null) select(active);
+              },
+              order: preferences.order,
+              onOrder: (order) {
+                preferences.order = order;
+                changed();
+              },
+              sync: source == _Source.clone && !loading
+                  ? () async {
+                      await showSync(context, books.current);
+                      if (mounted) await load();
+                    }
+                  : null,
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 21, 20, 10),
             child: Row(
@@ -385,7 +398,9 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     itemBuilder: (_, i) {
                       final note = results[i];
-                      final current = wide && active == note;
+                      final current = selecting
+                          ? marked(note)
+                          : wide && active == note;
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Material(
@@ -395,7 +410,18 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
                           borderRadius: BorderRadius.circular(14),
                           clipBehavior: Clip.antiAlias,
                           child: ListTile(
-                            onTap: () => select(note),
+                            onLongPress: store == null
+                                ? null
+                                : () => toggleNote(note),
+                            onTap: () =>
+                                selecting ? toggleNote(note) : select(note),
+                            trailing: selecting
+                                ? Icon(
+                                    marked(note)
+                                        ? Icons.check_circle
+                                        : Icons.radio_button_unchecked,
+                                  )
+                                : null,
                             selected: current,
                             selectedColor: colors.onSecondaryContainer,
                             contentPadding: const EdgeInsets.symmetric(
@@ -429,53 +455,54 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
                   ),
           ),
           const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'Aperçu mobile',
-                  icon: const Icon(Icons.phone_android_outlined),
-                  onPressed: loading || error != null
-                      ? null
-                      : () =>
-                            showDialog<void>(
-                              context: context,
-                              builder: (_) => MobilePreview(
-                                notes,
-                                store: store,
-                                settings: preferences,
-                                onSync: source == _Source.clone
-                                    ? () => showSync(context, books.current)
-                                    : null,
-                                cloned: source == _Source.clone,
-                              ),
-                            ).then((_) {
-                              if (mounted && store != null) load();
-                            }),
-                ),
-                IconButton(
-                  tooltip: 'Ouvrir un dossier (Ctrl+O)',
-                  onPressed: loading ? null : openFolder,
-                  icon: const Icon(Icons.folder_open_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Actualiser (F5)',
-                  onPressed: loading ? null : () => load(),
-                  icon: const Icon(Icons.refresh),
-                ),
-                const Spacer(),
-                if (store != null)
-                  FloatingActionButton.small(
-                    heroTag: null,
-                    tooltip: 'Nouvelle note',
-                    shape: const CircleBorder(),
-                    onPressed: loading ? null : () => edit(),
-                    child: const Icon(Icons.add),
+          if (!selecting)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Aperçu mobile',
+                    icon: const Icon(Icons.phone_android_outlined),
+                    onPressed: loading || error != null
+                        ? null
+                        : () =>
+                              showDialog<void>(
+                                context: context,
+                                builder: (_) => MobilePreview(
+                                  notes,
+                                  store: store,
+                                  settings: preferences,
+                                  onSync: source == _Source.clone
+                                      ? () => showSync(context, books.current)
+                                      : null,
+                                  cloned: source == _Source.clone,
+                                ),
+                              ).then((_) {
+                                if (mounted && store != null) load();
+                              }),
                   ),
-              ],
+                  IconButton(
+                    tooltip: 'Ouvrir un dossier (Ctrl+O)',
+                    onPressed: loading ? null : openFolder,
+                    icon: const Icon(Icons.folder_open_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Actualiser (F5)',
+                    onPressed: loading ? null : () => load(),
+                    icon: const Icon(Icons.refresh),
+                  ),
+                  const Spacer(),
+                  if (store != null)
+                    FloatingActionButton.small(
+                      heroTag: null,
+                      tooltip: 'Nouvelle note',
+                      shape: const CircleBorder(),
+                      onPressed: loading ? null : () => edit(),
+                      child: const Icon(Icons.add),
+                    ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -519,7 +546,7 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
                   ),
                 ),
               ),
-              if (store != null)
+              if (!selecting && store != null)
                 IconButton(
                   tooltip: 'Modifier',
                   icon: const Icon(Icons.edit_outlined),

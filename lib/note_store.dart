@@ -77,6 +77,28 @@ class NoteStore {
     }
   }
 
+  Future<File> _checkedFile(Note note) async {
+    await checkParents(note.filename);
+    final file = File('${directory.path}/${note.filename}');
+    if (await FileSystemEntity.type(file.path, followLinks: false) !=
+            FileSystemEntityType.file ||
+        await file.readAsString() != note.markdown) {
+      throw FormatException('Fichier modifié ou déplacé : ${note.filename}');
+    }
+    return file;
+  }
+
+  Future<void> deleteNotes(List<Note> notes) async {
+    // Refuse the whole selection if any snapshot is already stale.
+    for (final note in notes) {
+      await _checkedFile(note);
+    }
+    for (final note in notes) {
+      final file = await _checkedFile(note);
+      await file.delete();
+    }
+  }
+
   Future<Note> save(Note previous, String markdown) async {
     await checkParents(previous.filename);
     final file = File('${directory.path}/${previous.filename}');

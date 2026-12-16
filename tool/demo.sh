@@ -125,6 +125,8 @@ fi
 if [[ ${1:-} == --test ]]; then
   export ANGOON_TEST_HOST="$(ssh-keygen -lf "$dir/host.pub" | cut -d' ' -f2)"
   flutter test --no-pub -r expanded tool/demo_test.dart
+  remaining=$(git -C "$dir/remote.git" ls-tree --name-only main -- accueil.md)
+  test -z "$remaining"
   git -C "$dir/remote.git" show main:essai.md | grep -Fx '# Essai'
   exit
 fi

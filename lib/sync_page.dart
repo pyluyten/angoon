@@ -191,13 +191,17 @@ class _SyncPageState extends State<SyncPage> {
                         leading: Icon(switch (change[0]) {
                           '+' => Icons.add,
                           'M' => Icons.edit_outlined,
+                          'D' => Icons.delete_outline,
                           _ => Icons.warning_amber,
                         }),
                         title: Text(change.substring(2)),
+                        subtitle: change.startsWith('D ')
+                            ? const Text('Suppression')
+                            : null,
                       ),
                     if (s.blocked)
                       const Text(
-                        'Dépôt à vérifier. Seules les notes Markdown ajoutées ou modifiées sans conflit peuvent être commitées ici.',
+                        'Dépôt à vérifier. Seules les notes Markdown ajoutées, modifiées ou supprimées sans conflit peuvent être commitées ici.',
                       ),
                     if (!s.blocked && s.changes.isNotEmpty) ...[
                       TextField(

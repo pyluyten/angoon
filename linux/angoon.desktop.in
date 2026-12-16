@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Angoon
+Comment=Carnets Markdown avec synchronisation Git
+Exec="@CMAKE_INSTALL_PREFIX@/@BINARY_NAME@"
+Icon=@CMAKE_INSTALL_PREFIX@/data/flutter_assets/assets/branding/angoon.png
+StartupWMClass=@APPLICATION_ID@
+Terminal=false
+Categories=Office;Utility;

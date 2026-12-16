@@ -39,13 +39,45 @@ class Note {
     );
   }
 
+  static const _fold = {
+    'à': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'á': 'a',
+    'ç': 'c',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'î': 'i',
+    'ï': 'i',
+    'í': 'i',
+    'ô': 'o',
+    'ö': 'o',
+    'ó': 'o',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ú': 'u',
+    'ÿ': 'y',
+    'œ': 'oe',
+    'æ': 'ae',
+  };
+  static final _accents = RegExp('[${_fold.keys.join()}\u0300-\u036f]');
+  static String _plain(String value) =>
+      value.replaceAllMapped(_accents, (m) => _fold[m[0]] ?? '');
+
   bool matches(String query) {
     final term = query.trim().toLowerCase();
-    return [
-      title,
-      markdown,
-      filename,
-    ].any((field) => field.toLowerCase().contains(term));
+    if (term.isEmpty) return true;
+    final heading = title.toLowerCase();
+    final path = filename.toLowerCase();
+    if (heading.contains(term) || path.contains(term)) return true;
+    final plain = _plain(term);
+    return (plain.isNotEmpty &&
+            (_plain(heading).contains(plain) ||
+                _plain(path).contains(plain))) ||
+        markdown.toLowerCase().contains(term);
   }
 }
 

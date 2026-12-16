@@ -57,17 +57,27 @@ pub(crate) fn status(repo: &Repository) -> Result<SyncStatus> {
             "+"
         } else if flags == Status::WT_MODIFIED {
             "M"
+        } else if flags == Status::WT_DELETED {
+            "D"
         } else {
             "!"
         };
-        blocked |= kind == "!"
-            || !path.to_lowercase().ends_with(".md")
-            || !repo
-                .workdir()
+        let regular = if kind == "D" {
+            // Validate the tracked file, including its type, before staging removal.
+            entry.index_to_workdir().is_some_and(|delta| {
+                matches!(
+                    delta.old_file().mode(),
+                    git2::FileMode::Blob | git2::FileMode::BlobExecutable
+                )
+            })
+        } else {
+            repo.workdir()
                 .unwrap()
                 .join(path)
                 .symlink_metadata()
-                .is_ok_and(|m| m.is_file());
+                .is_ok_and(|m| m.is_file())
+        };
+        blocked |= kind == "!" || !path.to_lowercase().ends_with(".md") || !regular;
         changes.push(format!("{kind} {path}"));
     }
     let counts = repo
@@ -108,7 +118,12 @@ pub(crate) fn run(
         ensure!(!message.trim().is_empty(), "Message de commit vide");
         let mut index = repo.index()?;
         for change in expected {
-            index.add_path(Path::new(&change[2..]))?;
+            let path = Path::new(&change[2..]);
+            if change.starts_with("D ") {
+                index.remove_path(path)?;
+            } else {
+                index.add_path(path)?;
+            }
         }
         let tree = repo.find_tree(index.write_tree()?)?;
         let sig = git2::Signature::now("Angoon", "angoon@localhost")?;
