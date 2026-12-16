@@ -23,7 +23,7 @@ fn rejects_local_transports_and_existing_notebook() {
     )
     .unwrap_err()
     .to_string()
-    .contains("existe déjà"));
+    .contains("already exists"));
 }
 
 #[test]
@@ -180,6 +180,6 @@ fn loopback_ssh() {
     fs::rename(root.join("notes"), root.join("first")).unwrap();
     drop(first);
     let _second = start(2);
-    assert!(attempt(None).unwrap_err().to_string().contains("modifiée"));
+    assert!(attempt(None).unwrap_err().to_string().contains("has changed"));
     assert!(!root.join("notes").exists());
 }

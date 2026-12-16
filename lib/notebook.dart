@@ -141,10 +141,9 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
               : MainMenu(
                   preferences: preferences,
                   changed: changed,
-                  active: cloned ? books.active ?? legacyBook : 'Carnet local',
+                  active: cloned ? books.active ?? legacyBook : localBook,
                   books: {
-                    if (!preview || !cloned)
-                      'Carnet local': () => switchBook(true),
+                    if (!preview || !cloned) localBook: () => switchBook(true),
                     if (preview && cloned) legacyBook: () => switchBook(false),
                     for (final name in books.names)
                       name: () {
@@ -160,7 +159,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                             builder: (_) => ClonePage(
                               books[name],
                               existing: true,
-                              bookName: name,
+                              bookName: bookLabel(name),
                             ),
                           ),
                         )
@@ -174,7 +173,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
               !selecting && ready && snapshot.hasData && store != null
               ? FloatingActionButton(
                   heroTag: null,
-                  tooltip: 'Nouvelle note',
+                  tooltip: 'New note',
                   shape: const CircleBorder(),
                   onPressed: create,
                   child: const Icon(Icons.add),
@@ -210,7 +209,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                     builder: (context) {
                       if (snapshot.hasError) {
                         return const Center(
-                          child: Text('Impossible de charger les notes.'),
+                          child: Text('Could not load notes.'),
                         );
                       }
                       if (!ready || !snapshot.hasData) {
@@ -227,7 +226,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
                             child: Text(
-                              '${cloned ? books.active ?? legacyBook : 'Carnet local'}  ·  ${results.length} note${results.length == 1 ? '' : 's'}',
+                              '${bookLabel(cloned ? books.active ?? legacyBook : localBook)}  ·  ${results.length} note${results.length == 1 ? '' : 's'}',
                               style: text.labelLarge?.copyWith(
                                 color: colors.primary,
                               ),
@@ -235,9 +234,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                           ),
                           Expanded(
                             child: results.isEmpty
-                                ? const Center(
-                                    child: Text('Aucune note trouvée'),
-                                  )
+                                ? const Center(child: Text('No notes found'))
                                 : ListView.separated(
                                     key: ValueKey(preferences.order),
                                     padding: const EdgeInsets.only(bottom: 88),

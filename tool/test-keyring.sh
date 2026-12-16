@@ -15,5 +15,5 @@ dbus-run-session -- bash -eu -c '
   trap "kill $daemon 2>/dev/null || true" EXIT
   sleep 1
   kill -0 "$daemon"
-  ANGOON_TEST_KEYRING=1 flutter test --no-pub -r expanded test/desktop_test.dart --plain-name "Trousseau Linux"
+  ANGOON_TEST_KEYRING=1 flutter test --no-pub -r expanded test/desktop_test.dart --plain-name "Linux keyring"
 '

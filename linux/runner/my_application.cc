@@ -17,8 +17,8 @@ static void choose_directory(FlMethodChannel*, FlMethodCall* call, gpointer data
     return;
   }
   auto* picker = gtk_file_chooser_native_new(
-      "Ouvrir un carnet", GTK_WINDOW(data), GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER,
-      "Ouvrir", "Annuler");
+      "Open notebook", GTK_WINDOW(data), GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER,
+      "Open", "Cancel");
   gtk_native_dialog_set_modal(GTK_NATIVE_DIALOG(picker), TRUE);
   g_signal_connect(picker, "response", G_CALLBACK(+[](
       GtkNativeDialog* dialog, gint response, gpointer payload) {
@@ -73,7 +73,7 @@ static void my_application_activate(GApplication* application) {
   // gtk_header_bar_set_show_close_button(header_bar, TRUE);
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
-  gtk_window_set_title(window, "Angoon · Laboratoire");
+  gtk_window_set_title(window, "Angoon · Lab");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

@@ -25,7 +25,7 @@ class _EmptyEngine extends LinuxGitEngine {
 
 void main() {
   testWidgets(
-    'Le mode guidé prépare le clonage sans appeler le serveur avant validation',
+    'Guided setup waits for confirmation before contacting the server',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1060, 860);
@@ -44,80 +44,75 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('git@gitlab.com:alice/notes.git'), findsOneWidget);
       expect(engine.requested, isNull);
-      await tester.tap(find.text('Cloner'));
+      await tester.tap(find.text('Clone'));
       await tester.pumpAndSettle();
       expect(engine.requested, 'git@gitlab.com:alice/notes.git');
       await tester.tap(find.text('SSH'));
       await tester.pumpAndSettle();
-      expect(find.text('Adresse SSH'), findsOneWidget);
+      expect(find.text('SSH address'), findsOneWidget);
     },
   );
 
-  test(
-    'Un millier de notes reste consultable par contenu et par chemin',
-    () async {
-      final dir = await Directory.systemTemp.createTemp('angoon-many-');
-      addTearDown(() => dir.delete(recursive: true));
-      for (var i = 0; i < 1000; i++) {
-        File('${dir.path}/note-$i.md')
-            .writeAsStringSync('# Note $i\n\nUne phrase témoin n°$i.');
-      }
-      final notes = await loadRepositoryNotes(dir, skipHidden: true);
-      expect(notes.length, 1000);
-      expect(
-        notes.where((n) => n.matches('TÉMOIN N°789.')).single.filename,
-        'note-789.md',
-      );
-      expect(
-        notes.where((n) => n.matches('NOTE-42.md')).single.title,
-        'Note 42',
-      );
-    },
-  );
-
-  test('Trousseau Linux, lecture après fermeture du premier profil', () async {
-    final dir = await Directory.systemTemp.createTemp('angoon-test-');
+  test('Search a thousand notes by content and path', () async {
+    final dir = await Directory.systemTemp.createTemp('angoon-many-');
     addTearDown(() => dir.delete(recursive: true));
-    final engine = LinuxGitEngine(dir);
-    final secret = Uint8List.fromList('test avec retour final\n'.codeUnits);
-    await engine.storeIdentity('ssh-ed25519 test', secret);
-    engine.dispose();
-    final reopened = LinuxGitEngine(dir);
-    addTearDown(reopened.dispose);
-    expect(await reopened.unlock(), secret);
-    expect(await dir.list().length, 1);
-  }, skip: Platform.environment['ANGOON_TEST_KEYRING'] != '1');
+    for (var i = 0; i < 1000; i++) {
+      File('${dir.path}/note-$i.md')
+          .writeAsStringSync('# Note $i\n\nUne phrase témoin n°$i.');
+    }
+    final notes = await loadRepositoryNotes(dir, skipHidden: true);
+    expect(notes.length, 1000);
+    expect(
+      notes.where((n) => n.matches('TÉMOIN N°789.')).single.filename,
+      'note-789.md',
+    );
+    expect(notes.where((n) => n.matches('NOTE-42.md')).single.title, 'Note 42');
+  });
 
   test(
-    'Les hébergeurs produisent une adresse SSH et un lien de réglages sûrs',
-    () {
-      final project = Hosting.github.project(' alice/notes.git ')!;
-      expect(project.address, 'git@github.com:alice/notes.git');
-      expect(
-        project.settingsUrl.toString(),
-        'https://github.com/alice/notes/settings/keys',
-      );
-      expect(
-        Hosting.gitlab.project('g/equipe/notes')!.settingsUrl.toString(),
-        'https://gitlab.com/g/equipe/notes/-/settings/repository',
-      );
-      expect(Hosting.github.project('g/equipe/notes'), isNull);
-      for (final input in [
-        'notes',
-        'a/..',
-        '../evil',
-        'a//b',
-        'a/x?key',
-        'a/b#f',
-        'http://example.org',
-        'a/%2e%2e',
-      ]) {
-        expect(Hosting.gitlab.project(input), isNull, reason: input);
-      }
+    'Linux keyring remains readable after closing the first profile',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('angoon-test-');
+      addTearDown(() => dir.delete(recursive: true));
+      final engine = LinuxGitEngine(dir);
+      final secret = Uint8List.fromList('test avec retour final\n'.codeUnits);
+      await engine.storeIdentity('ssh-ed25519 test', secret);
+      engine.dispose();
+      final reopened = LinuxGitEngine(dir);
+      addTearDown(reopened.dispose);
+      expect(await reopened.unlock(), secret);
+      expect(await dir.list().length, 1);
     },
+    skip: Platform.environment['ANGOON_TEST_KEYRING'] != '1',
   );
 
-  test('Profil Linux éphémère, seule la partie publique est écrite', () async {
+  test('Hosting providers generate safe SSH addresses and settings URLs', () {
+    final project = Hosting.github.project(' alice/notes.git ')!;
+    expect(project.address, 'git@github.com:alice/notes.git');
+    expect(
+      project.settingsUrl.toString(),
+      'https://github.com/alice/notes/settings/keys',
+    );
+    expect(
+      Hosting.gitlab.project('g/equipe/notes')!.settingsUrl.toString(),
+      'https://gitlab.com/g/equipe/notes/-/settings/repository',
+    );
+    expect(Hosting.github.project('g/equipe/notes'), isNull);
+    for (final input in [
+      'notes',
+      'a/..',
+      '../evil',
+      'a//b',
+      'a/x?key',
+      'a/b#f',
+      'http://example.org',
+      'a/%2e%2e',
+    ]) {
+      expect(Hosting.gitlab.project(input), isNull, reason: input);
+    }
+  });
+
+  test('Temporary Linux profiles only write the public key', () async {
     final dir = await Directory.systemTemp.createTemp('angoon-test-');
     addTearDown(() => dir.delete(recursive: true));
     final engine = LinuxGitEngine.fromEnvironment({
@@ -135,29 +130,24 @@ void main() {
     expect(await engine.publicKey(), isNull);
   });
 
-  test(
-    'Un dossier local conserve le Markdown exact et ignore les dossiers cachés',
-    () async {
-      final dir = await Directory.systemTemp.createTemp('angoon-test-');
-      addTearDown(() => dir.delete(recursive: true));
-      await Directory('${dir.path}/.cache').create();
-      await File('${dir.path}/.cache/cache.md').writeAsString('# Caché');
-      const raw = '# Titre\r\n\r\n  Une ligne  \r\n';
-      await File('${dir.path}/guide.MD').writeAsString(raw);
-      final notes = await loadRepositoryNotes(
-        Directory('${dir.path}/'),
-        skipHidden: true,
-      );
-      expect(notes.single.markdown, raw);
-      expect(notes.single.filename, 'guide.MD');
-      expect(notes.single.title, 'Titre');
-      expect(notes.single.body, 'Une ligne');
-    },
-  );
+  test('Local folders preserve Markdown and skip hidden directories', () async {
+    final dir = await Directory.systemTemp.createTemp('angoon-test-');
+    addTearDown(() => dir.delete(recursive: true));
+    await Directory('${dir.path}/.cache').create();
+    await File('${dir.path}/.cache/cache.md').writeAsString('# Caché');
+    const raw = '# Titre\r\n\r\n  Une ligne  \r\n';
+    await File('${dir.path}/guide.MD').writeAsString(raw);
+    final notes = await loadRepositoryNotes(
+      Directory('${dir.path}/'),
+      skipHidden: true,
+    );
+    expect(notes.single.markdown, raw);
+    expect(notes.single.filename, 'guide.MD');
+    expect(notes.single.title, 'Titre');
+    expect(notes.single.body, 'Une ligne');
+  });
 
-  testWidgets('Lecture en deux volets, recherche, source et fenêtre compacte', (
-    tester,
-  ) async {
+  testWidgets('Split view, search, source and compact layouts', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1160, 760);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -168,23 +158,23 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('idees.md'), findsOneWidget);
+    expect(find.text('ideas.md'), findsOneWidget);
     expect(find.byType(Table), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'miel');
+    await tester.enterText(find.byType(TextField), 'honey');
     await tester.pumpAndSettle();
-    expect(find.text('cuisine.md'), findsOneWidget);
-    await tester.tap(find.byTooltip('Aperçu mobile'));
+    expect(find.text('lemonade.md'), findsOneWidget);
+    await tester.tap(find.byTooltip('Mobile preview'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Thème sombre'));
+    await tester.tap(find.byTooltip('Dark theme'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Thème clair'), findsOneWidget);
-    await tester.tap(find.text('Balade au bord du canal'));
+    expect(find.byTooltip('Light theme'), findsOneWidget);
+    await tester.tap(find.text('Walk along the canal'));
     await tester.pumpAndSettle();
-    expect(find.text('balade.md'), findsOneWidget);
-    await tester.tap(find.byTooltip('Fermer l’aperçu'));
+    expect(find.text('canal.md'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close preview'));
     await tester.pumpAndSettle();
-    expect(find.text('cuisine.md'), findsOneWidget);
-    await tester.tap(find.byTooltip('Afficher la source'));
+    expect(find.text('lemonade.md'), findsOneWidget);
+    await tester.tap(find.byTooltip('Show source'));
     await tester.pumpAndSettle();
     expect(find.byType(SelectableText), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -193,9 +183,9 @@ void main() {
     tester.view.physicalSize = const Size(385, 700);
     await tester.pumpAndSettle();
     expect(find.byType(SelectableText), findsNothing);
-    await tester.tap(find.text('Balade au bord du canal'));
+    await tester.tap(find.text('Walk along the canal'));
     await tester.pumpAndSettle();
-    expect(find.text('balade.md'), findsOneWidget);
+    expect(find.text('canal.md'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);

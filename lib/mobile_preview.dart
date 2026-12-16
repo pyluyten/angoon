@@ -48,12 +48,12 @@ class _MobilePreviewState extends State<MobilePreview> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Aperçu mobile',
+                      'Mobile preview',
                       style: desktop.textTheme.titleSmall,
                     ),
                   ),
                   IconButton(
-                    tooltip: dark ? 'Thème clair' : 'Thème sombre',
+                    tooltip: dark ? 'Light theme' : 'Dark theme',
                     icon: Icon(
                       dark
                           ? Icons.light_mode_outlined
@@ -66,7 +66,7 @@ class _MobilePreviewState extends State<MobilePreview> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Fermer l’aperçu',
+                    tooltip: 'Close preview',
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.pop(context),
                   ),

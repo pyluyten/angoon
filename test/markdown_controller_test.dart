@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final brightness in Brightness.values) {
-    testWidgets('Markdown intact et coloré en mode $brightness', (t) async {
+    testWidgets('Preserve Markdown and highlight syntax in $brightness', (
+      t,
+    ) async {
       const source =
           '# Été 🌱\r\n- [x] **fait** et _suite_ ~~retiré~~\n'
           '> [lien](https://example.org) et `code`\n'

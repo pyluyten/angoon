@@ -39,124 +39,106 @@ class _Books extends Repositories {
 }
 
 void main() {
-  test(
-    'Plusieurs dépôts, sélection persistante et suppression isolée',
-    () async {
-      final root = await Directory.systemTemp.createTemp('angoon-multi-');
-      addTearDown(() => root.delete(recursive: true));
-      final profile = LinuxGitEngine(root);
-      final local = await File('${root.path}/local/privé.md')
+  test('Persist selection and remove repositories independently', () async {
+    final root = await Directory.systemTemp.createTemp('angoon-multi-');
+    addTearDown(() => root.delete(recursive: true));
+    final profile = LinuxGitEngine(root);
+    final local = await File('${root.path}/local/privé.md')
+        .create(recursive: true);
+    await Directory('${root.path}/notes/.git').create(recursive: true);
+    final books = Repositories(profile);
+    await books.load();
+    expect(books.active, legacyBook);
+    for (final name in [
+      '../notes',
+      'Carnet local',
+      '.',
+      legacyBook,
+      'a/b',
+      '',
+    ]) {
+      await expectLater(books.prepare(name), throwsFormatException);
+    }
+    for (final name in ['Perso', 'Équipe 🌱']) {
+      final engine = await books.prepare(name);
+      await Directory('${await engine.root}/notes/.git')
           .create(recursive: true);
-      await Directory('${root.path}/notes/.git').create(recursive: true);
-      final books = Repositories(profile);
-      await books.load();
-      expect(books.active, legacyBook);
-      for (final name in [
-        '../notes',
-        'Carnet local',
-        '.',
-        legacyBook,
-        'a/b',
-        '',
-      ]) {
-        await expectLater(books.prepare(name), throwsFormatException);
-      }
-      for (final name in ['Perso', 'Équipe 🌱']) {
-        final engine = await books.prepare(name);
-        await Directory('${await engine.root}/notes/.git')
-            .create(recursive: true);
-        await File('${await engine.root}/notes/test.md').writeAsString(name);
-        await File('${await engine.root}/identity.pub')
-            .writeAsString('ssh-ed25519 $name');
-        await books.register(name, engine);
-      }
-      await expectLater(books.prepare('Perso'), throwsFormatException);
-      await books.select('Perso');
-      final restored = Repositories(profile);
-      await restored.load();
-      expect(
-        restored.names,
-        unorderedEquals([legacyBook, 'Perso', 'Équipe 🌱']),
-      );
-      expect(restored.active, 'Perso');
-      expect(await restored.current.publicKey(), 'ssh-ed25519 Perso');
-      final work = await restored['Équipe 🌱'].root;
-      final personal = await restored.current.root;
-      await Link('$personal/notes/lien').create('$work/notes');
-      await restored.remove('Perso');
-      expect(await Directory('$personal/notes').exists(), false);
-      expect(await File('$personal/identity.pub').exists(), true);
-      expect(await File('$work/notes/test.md').readAsString(), 'Équipe 🌱');
-      expect(await local.exists(), true);
-      expect(restored.active, legacyBook);
-      await restored.remove(legacyBook);
-      expect(restored.active, 'Équipe 🌱');
-      expect(await restored.current.publicKey(), 'ssh-ed25519 Équipe 🌱');
-      final reopened = Repositories(profile);
-      await reopened.load();
-      expect(reopened.names, ['Équipe 🌱']);
-      await reopened.remove('Équipe 🌱');
-      expect(reopened.active, isNull);
-      expect(await local.exists(), true);
-    },
-  );
+      await File('${await engine.root}/notes/test.md').writeAsString(name);
+      await File('${await engine.root}/identity.pub')
+          .writeAsString('ssh-ed25519 $name');
+      await books.register(name, engine);
+    }
+    await expectLater(books.prepare('Perso'), throwsFormatException);
+    await books.select('Perso');
+    final restored = Repositories(profile);
+    await restored.load();
+    expect(restored.names, unorderedEquals([legacyBook, 'Perso', 'Équipe 🌱']));
+    expect(restored.active, 'Perso');
+    expect(await restored.current.publicKey(), 'ssh-ed25519 Perso');
+    final work = await restored['Équipe 🌱'].root;
+    final personal = await restored.current.root;
+    await Link('$personal/notes/lien').create('$work/notes');
+    await restored.remove('Perso');
+    expect(await Directory('$personal/notes').exists(), false);
+    expect(await File('$personal/identity.pub').exists(), true);
+    expect(await File('$work/notes/test.md').readAsString(), 'Équipe 🌱');
+    expect(await local.exists(), true);
+    expect(restored.active, legacyBook);
+    await restored.remove(legacyBook);
+    expect(restored.active, 'Équipe 🌱');
+    expect(await restored.current.publicKey(), 'ssh-ed25519 Équipe 🌱');
+    final reopened = Repositories(profile);
+    await reopened.load();
+    expect(reopened.names, ['Équipe 🌱']);
+    await reopened.remove('Équipe 🌱');
+    expect(reopened.active, isNull);
+    expect(await local.exists(), true);
+  });
 
-  test(
-    'Une substitution par un lien ne permet pas de supprimer une autre copie',
-    () async {
-      final root = await Directory.systemTemp.createTemp('angoon-protected-');
-      addTearDown(() => root.delete(recursive: true));
-      final books = Repositories(LinuxGitEngine(root));
-      final folder = await Directory('${root.path}/notes/.git')
-          .create(recursive: true);
-      await books.load();
-      await folder.parent.rename('${root.path}/outside');
-      await Link('${root.path}/notes').create('${root.path}/outside');
-      await expectLater(
-        books.remove(legacyBook),
-        throwsA(isA<FileSystemException>()),
-      );
-      expect(await Directory('${root.path}/outside/.git').exists(), true);
-    },
-  );
+  test('A symlink cannot redirect removal to another checkout', () async {
+    final root = await Directory.systemTemp.createTemp('angoon-protected-');
+    addTearDown(() => root.delete(recursive: true));
+    final books = Repositories(LinuxGitEngine(root));
+    final folder = await Directory('${root.path}/notes/.git')
+        .create(recursive: true);
+    await books.load();
+    await folder.parent.rename('${root.path}/outside');
+    await Link('${root.path}/notes').create('${root.path}/outside');
+    await expectLater(
+      books.remove(legacyBook),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await Directory('${root.path}/outside/.git').exists(), true);
+  });
 
-  testWidgets(
-    'Annuler ou confirmer un dépôt avec des changements non envoyés',
-    (t) async {
-      final books = _Books(_Local(Directory('/nonexistent')));
-      await t.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => removeRepository(context, books, 'Perso'),
-              child: const Text('Ouvrir'),
-            ),
+  testWidgets('Cancel or confirm removal with unpushed changes', (t) async {
+    final books = _Books(_Local(Directory('/nonexistent')));
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => removeRepository(context, books, 'Perso'),
+            child: const Text('Ouvrir'),
           ),
         ),
-      );
-      Future<void> tap(String label) async {
-        await t.tap(find.text(label));
-        await t.pumpAndSettle();
-      }
+      ),
+    );
+    Future<void> tap(String label) async {
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
 
-      await tap('Ouvrir');
-      expect(
-        t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-        isNull,
-      );
-      await tap('Annuler');
-      expect(books.removed, isNull);
-      await tap('Ouvrir');
-      await t.enterText(find.byType(TextField), 'Autre');
-      await t.pump();
-      expect(
-        t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-        isNull,
-      );
-      await t.enterText(find.byType(TextField), 'Perso');
-      await t.pump();
-      await tap('Supprimer');
-      expect(books.removed, 'Perso');
-    },
-  );
+    await tap('Ouvrir');
+    expect(t.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    await tap('Cancel');
+    expect(books.removed, isNull);
+    await tap('Ouvrir');
+    await t.enterText(find.byType(TextField), 'Autre');
+    await t.pump();
+    expect(t.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    await t.enterText(find.byType(TextField), 'Perso');
+    await t.pump();
+    await tap('Delete');
+    expect(books.removed, 'Perso');
+  });
 }

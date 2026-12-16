@@ -34,7 +34,7 @@ class FakeSync implements SyncEngine {
 }
 
 void main() {
-  testWidgets('Fetch à l’ouverture puis commit et GO explicites', (
+  testWidgets('Fetch on opening and require explicit commit and GO actions', (
     tester,
   ) async {
     final engine = FakeSync();
@@ -44,31 +44,29 @@ void main() {
     expect(find.text('courses.md'), findsOneWidget);
     await tester.tap(find.text('GO'));
     expect(engine.calls.length, 2);
-    await tester.tap(find.text('Créer un commit'));
+    await tester.tap(find.text('Create commit'));
     await tester.pumpAndSettle();
     expect(engine.calls.last, SyncAction.commit);
-    expect(find.text('1 commit à envoyer'), findsOneWidget);
+    expect(find.text('1 commit to push'), findsOneWidget);
     await tester.tap(find.text('GO'));
     await tester.pumpAndSettle();
     expect(engine.calls.last, SyncAction.go);
-    expect(find.text('Tout est synchronisé.'), findsOneWidget);
+    expect(find.text('Everything is up to date.'), findsOneWidget);
   });
-  testWidgets('Commit hors ligne et refus de fusion automatique', (
-    tester,
-  ) async {
+  testWidgets('Commit offline and prevent automatic merges', (tester) async {
     final engine = FakeSync()
       ..offline = true
       ..behind = 1;
     await tester.pumpWidget(MaterialApp(home: SyncPage(engine)));
     await tester.pumpAndSettle();
     expect(find.textContaining('Hors ligne'), findsOneWidget);
-    await tester.tap(find.text('Créer un commit'));
+    await tester.tap(find.text('Create commit'));
     await tester.pumpAndSettle();
     expect(engine.calls.last, SyncAction.commit);
     engine.offline = false;
-    await tester.tap(find.byTooltip('Actualiser'));
+    await tester.tap(find.byTooltip('Refresh'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('divergé'), findsOneWidget);
+    expect(find.textContaining('diverged'), findsOneWidget);
     await tester.tap(find.text('GO'));
     expect(engine.calls.last, SyncAction.fetch);
   });

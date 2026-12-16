@@ -22,18 +22,18 @@ class _MergePageState extends State<MergePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Créer le commit de fusion ?'),
+        title: const Text('Create merge commit?'),
         content: Text(
-          'Les choix validés et les changements sans conflit seront appliqués à la branche ${plan.branch}. L’envoi se fera ensuite avec GO.',
+          'Angoon will apply your choices and all non-conflicting changes to ${plan.branch}. Use GO to push the merge afterward.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Revoir'),
+            child: const Text('Review'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Créer le commit'),
+            child: const Text('Create commit'),
           ),
         ],
       ),
@@ -75,14 +75,14 @@ class _MergePageState extends State<MergePage> {
   Widget row(int i, ConflictFile file) {
     final both = file.local != null && file.remote != null;
     final info = !file.supported
-        ? 'Conflit non pris en charge'
+        ? 'Unsupported conflict'
         : file.local == null
-        ? 'Supprimée sur cet appareil'
+        ? 'Deleted on this device'
         : file.remote == null
-        ? 'Supprimée sur le serveur'
+        ? 'Deleted on the server'
         : file.base == null
-        ? 'Créée des deux côtés'
-        : 'Modifiée des deux côtés';
+        ? 'Created on both sides'
+        : 'Modified on both sides';
     final selected = choices[i]?.side;
     Widget option(String id, String label) => ChoiceChip(
       label: Text(label),
@@ -124,17 +124,17 @@ class _MergePageState extends State<MergePage> {
               children: [
                 if (both) ...[
                   option('local', 'Local'),
-                  option('remote', 'Distant'),
-                  option('manual', 'Fusionner'),
+                  option('remote', 'Remote'),
+                  option('manual', 'Merge'),
                 ] else ...[
-                  option(file.local == null ? 'remote' : 'local', 'Conserver'),
-                  option(file.local == null ? 'local' : 'remote', 'Supprimer'),
+                  option(file.local == null ? 'remote' : 'local', 'Keep'),
+                  option(file.local == null ? 'local' : 'remote', 'Delete'),
                 ],
               ],
             )
           else
             const Text(
-              'La fusion est suspendue. Consulte le chemin et les versions pour identifier le problème.',
+              'Merge paused. Check the file path and compare versions to identify the problem.',
             ),
         ],
       ),
@@ -145,7 +145,7 @@ class _MergePageState extends State<MergePage> {
   Widget build(BuildContext context) => PopScope<SyncStatus>(
     canPop: !applying,
     child: Scaffold(
-      appBar: AppBar(title: const Text('Fusion des notes')),
+      appBar: AppBar(title: const Text('Merge notes')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -178,8 +178,8 @@ class _MergePageState extends State<MergePage> {
                         children: [
                           Text(
                             files.isEmpty
-                                ? 'Fusion possible sans conflit'
-                                : '${choices.length} / ${files.length} conflits résolus',
+                                ? 'Ready to merge without conflicts'
+                                : '${choices.length} / ${files.length} conflicts resolved',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           if (files.isNotEmpty) ...[
@@ -188,9 +188,7 @@ class _MergePageState extends State<MergePage> {
                               value: choices.length / files.length,
                             ),
                             const SizedBox(height: 8),
-                            const Text(
-                              'Touche un fichier pour comparer les versions.',
-                            ),
+                            const Text('Tap a file to compare versions.'),
                           ],
                         ],
                       ),
@@ -204,7 +202,7 @@ class _MergePageState extends State<MergePage> {
                           return ExpansionTile(
                             initiallyExpanded: files.isEmpty,
                             title: Text(
-                              'Changements distants (${plan.incoming.length})',
+                              'Remote changes (${plan.incoming.length})',
                             ),
                             children: [
                               for (final path in plan.incoming)
@@ -236,14 +234,14 @@ class _MergePageState extends State<MergePage> {
                               onPressed: applying
                                   ? null
                                   : () => Navigator.pop(context),
-                              child: const Text('Annuler'),
+                              child: const Text('Cancel'),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: FilledButton(
                               onPressed: ready ? () => apply(plan) : null,
-                              child: const Text('Appliquer'),
+                              child: const Text('Apply'),
                             ),
                           ),
                         ],
@@ -283,18 +281,16 @@ class _VersionsState extends State<_Versions> {
       final replace = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Remplacer le brouillon ?'),
-          content: const Text(
-            'Le texte en cours sera remplacé par cette version.',
-          ),
+          title: const Text('Replace draft?'),
+          content: const Text('This version will replace your current text.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Remplacer'),
+              child: const Text('Replace'),
             ),
           ],
         ),
@@ -334,9 +330,9 @@ class _VersionsState extends State<_Versions> {
             ),
             const SizedBox(height: 8),
             if (value == null)
-              const Text('Absent')
+              const Text('Missing')
             else if (value.isEmpty)
-              const Text('Fichier vide')
+              const Text('Empty file')
             else
               SelectableText.rich(
                 TextSpan(
@@ -359,7 +355,7 @@ class _VersionsState extends State<_Versions> {
             if (widget.edit && value != null)
               TextButton(
                 onPressed: () => useVersion(value),
-                child: const Text('Utiliser comme point de départ'),
+                child: const Text('Use as starting point'),
               ),
           ],
         ),
@@ -372,7 +368,7 @@ class _VersionsState extends State<_Versions> {
     final f = widget.file;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.edit ? 'Fusion manuelle' : 'Comparaison'),
+        title: Text(widget.edit ? 'Manual merge' : 'Compare versions'),
       ),
       body: SafeArea(
         child: ListView(
@@ -382,11 +378,11 @@ class _VersionsState extends State<_Versions> {
               f.path,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            version('Sur cet appareil', f.local, f.remote),
-            version('Sur le serveur', f.remote, f.local),
-            if (f.base != null) version('Version commune', f.base, f.base),
+            version('On this device', f.local, f.remote),
+            version('On the server', f.remote, f.local),
+            if (f.base != null) version('Common ancestor', f.base, f.base),
             if (!widget.edit && widget.draft != null)
-              version('Brouillon de fusion', widget.draft, f.local),
+              version('Merge draft', widget.draft, f.local),
             if (widget.edit) ...[
               const SizedBox(height: 14),
               TextField(
@@ -394,7 +390,7 @@ class _VersionsState extends State<_Versions> {
                 minLines: 5,
                 maxLines: null,
                 decoration: const InputDecoration(
-                  labelText: 'Résultat Markdown',
+                  labelText: 'Markdown result',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -405,7 +401,7 @@ class _VersionsState extends State<_Versions> {
                   onPressed: value.text.isEmpty
                       ? null
                       : () => Navigator.pop(context, value.text),
-                  child: const Text('Valider ce brouillon'),
+                  child: const Text('Accept draft'),
                 ),
               ),
             ],

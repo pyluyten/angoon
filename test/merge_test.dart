@@ -58,10 +58,10 @@ void main() {
 
   bool ready(WidgetTester t) =>
       t
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Appliquer'))
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Apply'))
           .onPressed !=
       null;
-  testWidgets('Pas de présélection, annulation et confirmation explicite', (
+  testWidgets('Resolve conflicts without defaults and allow cancellation', (
     t,
   ) async {
     final engine = _Engine([
@@ -86,59 +86,53 @@ void main() {
     await t.pumpAndSettle();
     await tap(t, 'Local');
     expect(ready(t), isFalse);
-    await tap(t, 'Supprimer');
+    await tap(t, 'Delete');
     expect(ready(t), isTrue);
-    await tap(t, 'Annuler');
+    await tap(t, 'Cancel');
     expect(engine.applied, isNull);
     await tap(t, 'Ouvrir');
     expect(ready(t), isFalse);
-    await tap(t, 'Distant');
-    await tap(t, 'Conserver');
-    await tap(t, 'Appliquer');
+    await tap(t, 'Remote');
+    await tap(t, 'Keep');
+    await tap(t, 'Apply');
     expect(engine.applied, isNull);
-    await tap(t, 'Créer le commit');
+    await tap(t, 'Create commit');
     expect(engine.applied!.map((c) => c.side), ['remote', 'local']);
   });
-  testWidgets('Fusion manuelle conservée en brouillon', (t) async {
+  testWidgets('Keep a manual merge as a draft', (t) async {
     final engine = _Engine([file]);
     await start(t, engine);
-    await tap(t, 'Fusionner');
+    await tap(t, 'Merge');
     await t.enterText(find.byType(TextField), 'ensemble');
-    final use = find.text('Utiliser comme point de départ').first;
+    final use = find.text('Use as starting point').first;
     await t.ensureVisible(use);
     await t.pumpAndSettle();
     await t.tap(use);
     await t.pumpAndSettle();
-    await tap(t, 'Annuler');
+    await tap(t, 'Cancel');
     expect(
       t.widget<TextField>(find.byType(TextField)).controller!.text,
       'ensemble',
     );
-    await t.ensureVisible(find.text('Valider ce brouillon'));
+    await t.ensureVisible(find.text('Accept draft'));
     await t.pumpAndSettle();
-    await tap(t, 'Valider ce brouillon');
+    await tap(t, 'Accept draft');
     expect(engine.applied, isNull);
-    await tap(t, 'Appliquer');
-    await tap(t, 'Créer le commit');
+    await tap(t, 'Apply');
+    await tap(t, 'Create commit');
     expect(engine.applied!.single.text, 'ensemble');
     expect(engine.applied!.single.side, 'manual');
   });
-  testWidgets(
-    'Un conflit non pris en charge reste visible et bloque la fusion',
-    (t) async {
-      await start(
-        t,
-        _Engine([
-          file,
-          const ConflictFile(path: 'autre.txt', supported: false),
-        ]),
-      );
-      await tap(t, 'Local');
-      expect(find.text('autre.txt'), findsOneWidget);
-      expect(ready(t), isFalse);
-    },
-  );
-  testWidgets('Divergence sans conflit à confirmer', (t) async {
+  testWidgets('Show unsupported conflicts and block merging', (t) async {
+    await start(
+      t,
+      _Engine([file, const ConflictFile(path: 'autre.txt', supported: false)]),
+    );
+    await tap(t, 'Local');
+    expect(find.text('autre.txt'), findsOneWidget);
+    expect(ready(t), isFalse);
+  });
+  testWidgets('Require confirmation even for a clean merge', (t) async {
     final engine = _Engine([]);
     await start(t, engine);
     expect(ready(t), isTrue);

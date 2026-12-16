@@ -43,7 +43,7 @@ class _ReaderState extends State<Reader> {
     } on PlatformException {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible de partager cette note.')),
+        const SnackBar(content: Text('Could not share this note.')),
       );
     }
   }
@@ -55,20 +55,17 @@ class _ReaderState extends State<Reader> {
       actions: [
         if (Platform.isAndroid)
           PopupMenuButton<bool>(
-            tooltip: 'Partager une copie',
+            tooltip: 'Share a copy',
             icon: const Icon(Icons.share_outlined),
             onSelected: share,
             itemBuilder: (_) => const [
-              PopupMenuItem(value: false, child: Text('Partager le texte')),
-              PopupMenuItem(
-                value: true,
-                child: Text('Partager le fichier .md'),
-              ),
+              PopupMenuItem(value: false, child: Text('Share text')),
+              PopupMenuItem(value: true, child: Text('Share .md file')),
             ],
           ),
         if (widget.store != null && !tapToEdit)
           IconButton(
-            tooltip: 'Modifier',
+            tooltip: 'Edit',
             onPressed: edit,
             icon: const Icon(Icons.edit_outlined),
           ),
@@ -87,7 +84,7 @@ class NoteContent extends StatelessWidget {
     child: onEdit == null
         ? content
         : Semantics(
-            onTapHint: 'Modifier la note',
+            onTapHint: 'Edit note',
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onEdit,
@@ -109,7 +106,7 @@ class NoteContent extends StatelessWidget {
     }
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible d’ouvrir ce lien.')),
+        const SnackBar(content: Text('Could not open this link.')),
       );
     }
   }
@@ -142,7 +139,7 @@ class NoteContent extends StatelessWidget {
                   checked ? Icons.check_box : Icons.check_box_outline_blank,
                   color: colors.primary,
                   size: 21,
-                  semanticLabel: checked ? 'Terminée' : 'À faire',
+                  semanticLabel: checked ? 'Completed' : 'To do',
                 ),
                 styleSheet: MarkdownStyleSheet(
                   p: paragraph,

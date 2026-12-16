@@ -32,7 +32,7 @@ class FakeEngine implements GitEngine {
 }
 
 void main() {
-  test('Le nettoyage accepte les octets Android en lecture seule', () {
+  test('Cleanup accepts read-only Android bytes', () {
     final bytes = Uint8List.fromList([1, 2, 3]);
     final view = bytes.asUnmodifiableView();
     expect(() => view.fillRange(0, view.length, 0), throwsUnsupportedError);
@@ -41,23 +41,20 @@ void main() {
     expect(bytes, [0, 0, 0]);
   });
 
-  test(
-    'Les sous-dossiers sont lus sans suivre les liens ni exposer .git',
-    () async {
-      final root = await Directory.systemTemp.createTemp('angoon-notes-');
-      addTearDown(() => root.delete(recursive: true));
-      for (final name in ['a', 'b', '.git']) {
-        final folder = await Directory('${root.path}/$name').create();
-        await File('${folder.path}/test.md').writeAsString('# $name');
-      }
-      await Link('${root.path}/lien.md').create('${root.path}/.git/test.md');
-      await Link('${root.path}/cycle').create(root.path);
-      final notes = await loadRepositoryNotes(root);
-      expect(notes.map((note) => note.filename), ['a/test.md', 'b/test.md']);
-    },
-  );
+  test('Read subfolders without following links or exposing .git', () async {
+    final root = await Directory.systemTemp.createTemp('angoon-notes-');
+    addTearDown(() => root.delete(recursive: true));
+    for (final name in ['a', 'b', '.git']) {
+      final folder = await Directory('${root.path}/$name').create();
+      await File('${folder.path}/test.md').writeAsString('# $name');
+    }
+    await Link('${root.path}/lien.md').create('${root.path}/.git/test.md');
+    await Link('${root.path}/cycle').create(root.path);
+    final notes = await loadRepositoryNotes(root);
+    expect(notes.map((note) => note.filename), ['a/test.md', 'b/test.md']);
+  });
 
-  test('Les liens collés restent sur le site sélectionné', () {
+  test('Pasted URLs stay on the selected host', () {
     for (final url in [
       'https://github.com/alice/notes/',
       'git@github.com:alice/notes.git',
@@ -78,9 +75,7 @@ void main() {
     }
   });
 
-  testWidgets('Assistant mobile GitHub et GitLab sur écran étroit', (
-    tester,
-  ) async {
+  testWidgets('GitHub and GitLab setup on narrow screens', (tester) async {
     await tester.binding.setSurfaceSize(const Size(340, 720));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final engine = FakeEngine();
@@ -97,21 +92,21 @@ void main() {
     expect(find.text('git@gitlab.com:g/team/notes.git'), findsOneWidget);
     expect(engine.requested, isNull);
     await tester.scrollUntilVisible(
-      find.text('Cloner'),
+      find.text('Clone'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cloner'));
+    await tester.tap(find.text('Clone'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(engine.requested, 'git@gitlab.com:g/team/notes.git');
     expect(find.text('SHA256:TEST'), findsOneWidget);
-    await tester.tap(find.text('Annuler'));
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Dépôt déjà cloné, accès à la clé sans second clonage', (
+  testWidgets('Access the key without cloning an existing repository again', (
     tester,
   ) async {
     final engine = FakeEngine();
@@ -119,16 +114,16 @@ void main() {
       MaterialApp(home: ClonePage(engine, existing: true)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Copier la clé publique'), findsOneWidget);
-    expect(find.text('Ouvrir les clés de déploiement'), findsOneWidget);
-    expect(find.text('Cloner'), findsNothing);
+    expect(find.text('Copy public key'), findsOneWidget);
+    expect(find.text('Open deploy keys'), findsOneWidget);
+    expect(find.text('Clone'), findsNothing);
     await tester.tap(find.text('SSH'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
     expect(engine.requested, isNull);
   });
 
-  testWidgets('Aucun clonage sans action et confirmation de l’empreinte', (
+  testWidgets('Cloning requires user action and fingerprint confirmation', (
     tester,
   ) async {
     final engine = FakeEngine();
@@ -154,14 +149,14 @@ void main() {
       find.byType(TextField).first,
       'git@example.org:notes.git',
     );
-    for (final choice in ['Annuler', 'Confirmer et cloner']) {
+    for (final choice in ['Cancel', 'Confirm and clone']) {
       await tester.scrollUntilVisible(
-        find.text('Cloner'),
+        find.text('Clone'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cloner'));
+      await tester.tap(find.text('Clone'));
       // The indeterminate progress bar keeps animating behind the dialog.
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

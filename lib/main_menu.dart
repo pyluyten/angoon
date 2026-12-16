@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'list_preferences.dart';
+import 'repositories.dart';
 import 'theme.dart';
 
 class _AngoonIcon extends StatelessWidget {
@@ -68,12 +69,12 @@ class NoteToolbar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(26),
                   borderSide: BorderSide.none,
                 ),
-                hintText: 'Rechercher',
+                hintText: 'Search',
                 hintMaxLines: 1,
                 suffixIcon: search.text.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'Effacer',
+                        tooltip: 'Clear',
                         icon: const Icon(Icons.close),
                         onPressed: () {
                           search.clear();
@@ -84,7 +85,7 @@ class NoteToolbar extends StatelessWidget {
             ),
           ),
           PopupMenuButton<NoteOrder>(
-            tooltip: 'Trier les notes',
+            tooltip: 'Sort notes',
             icon: const Icon(Icons.sort),
             initialValue: order,
             onSelected: onOrder,
@@ -153,7 +154,7 @@ class MainMenu extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 0, 10),
               child: Text(
-                'Carnets',
+                'Notebooks',
                 style: theme.textTheme.titleSmall?.copyWith(
                   color: theme.colorScheme.primary,
                 ),
@@ -167,18 +168,18 @@ class MainMenu extends StatelessWidget {
                 selected: entry.key == active,
                 selectedTileColor: theme.colorScheme.secondaryContainer,
                 leading: Icon(
-                  repositories.contains(entry.key) || entry.key == 'Dépôt Git'
+                  repositories.contains(entry.key) || entry.key == legacyBook
                       ? Icons.account_tree_outlined
                       : Icons.book_outlined,
                 ),
                 title: Text(
-                  entry.key,
+                  bookLabel(entry.key),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: repositories.contains(entry.key) && assist != null
                     ? PopupMenuButton<String>(
-                        tooltip: 'Options de ${entry.key}',
+                        tooltip: 'Options for ${bookLabel(entry.key)}',
                         onSelected: (action) => choose(
                           () => (action == 'assist' ? assist! : remove!)(
                             entry.key,
@@ -187,12 +188,12 @@ class MainMenu extends StatelessWidget {
                         itemBuilder: (_) => [
                           const PopupMenuItem(
                             value: 'assist',
-                            child: Text('Assistant Git'),
+                            child: Text('Git setup'),
                           ),
                           if (remove != null)
                             const PopupMenuItem(
                               value: 'remove',
-                              child: Text('Supprimer de cet appareil'),
+                              child: Text('Remove from this device'),
                             ),
                         ],
                       )
@@ -206,8 +207,8 @@ class MainMenu extends StatelessWidget {
                 leading: const Icon(Icons.add),
                 title: Text(
                   repositories.isEmpty
-                      ? 'Cloner un dépôt'
-                      : 'Ajouter un dépôt Git',
+                      ? 'Clone a repository'
+                      : 'Add Git repository',
                 ),
                 subtitle: const Text('GitHub · GitLab · SSH'),
                 onTap: () => choose(clone!),
@@ -215,20 +216,20 @@ class MainMenu extends StatelessWidget {
             if (open != null)
               ListTile(
                 leading: const Icon(Icons.folder_open_outlined),
-                title: const Text('Ouvrir un dossier'),
+                title: const Text('Open folder'),
                 onTap: () => choose(open!),
               ),
             const Divider(height: 36),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
-              title: const Text('Paramètres'),
+              title: const Text('Settings'),
               onTap: () => choose(() {
                 showDialog<void>(
                   context: context,
                   useRootNavigator: false,
                   builder: (ctx) => StatefulBuilder(
                     builder: (ctx, update) => AlertDialog(
-                      title: const Text('Paramètres'),
+                      title: const Text('Settings'),
                       scrollable: true,
                       content: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -238,20 +239,20 @@ class MainMenu extends StatelessWidget {
                             initialValue: preferences.themeMode,
                             isExpanded: true,
                             decoration: const InputDecoration(
-                              labelText: 'Thème',
+                              labelText: 'Theme',
                             ),
                             items: const [
                               DropdownMenuItem(
                                 value: ThemeMode.system,
-                                child: Text('Auto (système)'),
+                                child: Text('Auto (system)'),
                               ),
                               DropdownMenuItem(
                                 value: ThemeMode.light,
-                                child: Text('Clair'),
+                                child: Text('Light'),
                               ),
                               DropdownMenuItem(
                                 value: ThemeMode.dark,
-                                child: Text('Sombre'),
+                                child: Text('Dark'),
                               ),
                             ],
                             onChanged: (mode) {
@@ -268,7 +269,7 @@ class MainMenu extends StatelessWidget {
                             initialValue: preferences.accent,
                             isExpanded: true,
                             decoration: const InputDecoration(
-                              labelText: 'Couleur d’accent',
+                              labelText: 'Accent color',
                             ),
                             items: [
                               for (final accent in Accent.values)
@@ -298,7 +299,7 @@ class MainMenu extends StatelessWidget {
                           ),
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Afficher les extraits'),
+                            title: const Text('Show excerpts'),
                             value: preferences.excerpts,
                             onChanged: (value) {
                               update(() => preferences.excerpts = value);
@@ -310,7 +311,7 @@ class MainMenu extends StatelessWidget {
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Fermer'),
+                          child: const Text('Close'),
                         ),
                       ],
                     ),
@@ -320,7 +321,7 @@ class MainMenu extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.info_outline),
-              title: const Text('À propos'),
+              title: const Text('About'),
               onTap: () => choose(() {
                 showAboutDialog(
                   context: context,
@@ -328,7 +329,7 @@ class MainMenu extends StatelessWidget {
                   applicationIcon: const _AngoonIcon(56),
                   children: [
                     const Text(
-                      'Carnet de notes Markdown hors ligne avec synchronisation Git manuelle.',
+                      'Offline Markdown notebook with manual Git sync.',
                     ),
                   ],
                 );
@@ -350,9 +351,7 @@ Future<void> savePreferences(
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Impossible de mémoriser les préférences.'),
-        ),
+        const SnackBar(content: Text('Could not save preferences.')),
       );
     }
   }

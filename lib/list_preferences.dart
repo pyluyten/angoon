@@ -6,10 +6,10 @@ import 'notes.dart';
 import 'theme.dart';
 
 enum NoteOrder {
-  ascending('Titre de A à Z'),
-  descending('Titre de Z à A'),
-  recent('Plus récentes'),
-  oldest('Plus anciennes');
+  ascending('Title A–Z'),
+  descending('Title Z–A'),
+  recent('Newest first'),
+  oldest('Oldest first');
 
   const NoteOrder(this.label);
   final String label;

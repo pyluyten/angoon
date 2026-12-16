@@ -25,7 +25,7 @@ class _SyncPageState extends State<SyncPage> {
   String? error;
   String? result;
   TimeOfDay? checked;
-  final message = TextEditingController(text: 'Mise à jour des notes');
+  final message = TextEditingController(text: 'Update notes');
   @override
   void initState() {
     super.initState();
@@ -50,8 +50,7 @@ class _SyncPageState extends State<SyncPage> {
     setState(() {
       status = merged;
       checked = TimeOfDay.now();
-      result =
-          'Fusion enregistrée sur cet appareil. Appuie sur GO pour l’envoyer.';
+      result = 'Merge saved on this device. Tap GO to push it.';
     });
   }
 
@@ -76,10 +75,10 @@ class _SyncPageState extends State<SyncPage> {
       if (!mounted) return;
       status = updated;
       if (action == SyncAction.commit) {
-        result = 'Commit créé sur cet appareil.';
+        result = 'Commit created on this device.';
       } else {
         checked = TimeOfDay.now();
-        if (action == SyncAction.go) result = 'Synchronisation terminée.';
+        if (action == SyncAction.go) result = 'Sync complete.';
       }
     } catch (e) {
       if (!mounted) return;
@@ -111,7 +110,7 @@ class _SyncPageState extends State<SyncPage> {
       canPop: !waiting,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Synchronisation'),
+          title: const Text('Sync'),
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 12),
@@ -128,9 +127,9 @@ class _SyncPageState extends State<SyncPage> {
                       )
                     : Text(
                         retry
-                            ? 'Réessayer'
+                            ? 'Try again'
                             : canMerge
-                            ? 'Résoudre'
+                            ? 'Resolve'
                             : 'GO',
                       ),
               ),
@@ -152,20 +151,20 @@ class _SyncPageState extends State<SyncPage> {
                       title: Text(s.branch),
                       subtitle: Text(
                         checked == null
-                            ? 'Dépôt Git'
-                            : 'Vérifié à ${checked!.format(context)}',
+                            ? 'Git repository'
+                            : 'Checked at ${checked!.format(context)}',
                       ),
                       trailing: IconButton(
-                        tooltip: 'Actualiser',
+                        tooltip: 'Refresh',
                         icon: const Icon(Icons.refresh),
                         onPressed: waiting ? null : () => run(SyncAction.fetch),
                       ),
                     ),
                   if (waiting)
                     Text(switch (busy) {
-                      SyncAction.go => 'Synchronisation…',
-                      SyncAction.commit => 'Création du commit…',
-                      _ => 'Vérification du serveur…',
+                      SyncAction.go => 'Syncing…',
+                      SyncAction.commit => 'Creating commit…',
+                      _ => 'Checking server…',
                     }),
                   if (error != null)
                     SelectableText(
@@ -179,11 +178,8 @@ class _SyncPageState extends State<SyncPage> {
                     ),
                   if (s != null) ...[
                     const SizedBox(height: 16),
-                    Text(
-                      'Modifications locales',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    if (s.changes.isEmpty) const Text('Aucun fichier modifié.'),
+                    Text('Local changes', style: theme.textTheme.titleMedium),
+                    if (s.changes.isEmpty) const Text('No changes.'),
                     for (final change in s.changes)
                       ListTile(
                         dense: true,
@@ -196,12 +192,12 @@ class _SyncPageState extends State<SyncPage> {
                         }),
                         title: Text(change.substring(2)),
                         subtitle: change.startsWith('D ')
-                            ? const Text('Suppression')
+                            ? const Text('Deleted')
                             : null,
                       ),
                     if (s.blocked)
                       const Text(
-                        'Dépôt à vérifier. Seules les notes Markdown ajoutées, modifiées ou supprimées sans conflit peuvent être commitées ici.',
+                        'Check the repository. Angoon can only commit added, modified or deleted Markdown notes without conflicts.',
                       ),
                     if (!s.blocked && s.changes.isNotEmpty) ...[
                       TextField(
@@ -209,7 +205,7 @@ class _SyncPageState extends State<SyncPage> {
                         enabled: !waiting,
                         onChanged: (_) => setState(() {}),
                         decoration: const InputDecoration(
-                          labelText: 'Message du commit',
+                          labelText: 'Commit message',
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -218,41 +214,39 @@ class _SyncPageState extends State<SyncPage> {
                             ? null
                             : () => run(SyncAction.commit),
                         icon: const Icon(Icons.commit),
-                        label: const Text('Créer un commit'),
+                        label: const Text('Create commit'),
                       ),
                     ],
                     const Divider(height: 40),
-                    Text(
-                      'Échanges avec le serveur',
-                      style: theme.textTheme.titleMedium,
-                    ),
+                    Text('Remote status', style: theme.textTheme.titleMedium),
                     if (known) ...[
                       ListTile(
                         leading: const Icon(Icons.arrow_upward),
                         title: Text(
-                          '${s.ahead} commit${s.ahead == 1 ? '' : 's'} à envoyer',
+                          '${s.ahead} commit${s.ahead == 1 ? '' : 's'} to push',
                         ),
                       ),
                       ListTile(
                         leading: const Icon(Icons.arrow_downward),
                         title: Text(
-                          '${s.behind} commit${s.behind == 1 ? '' : 's'} à récupérer',
+                          '${s.behind} commit${s.behind == 1 ? '' : 's'} to pull',
                         ),
                       ),
-                      if (same && clean) const Text('Tout est synchronisé.'),
+                      if (same && clean)
+                        const Text('Everything is up to date.'),
                       if (diverged)
                         const Text(
-                          'Les historiques ont divergé. Examine la fusion avant de la valider. Aucun fichier remplacé.',
+                          'The branches have diverged. Review the merge before confirming. No files have been replaced.',
                         ),
                       if (ready)
                         Text(
                           s.ahead! > 0
-                              ? 'GO enverra les commits locaux. Une clé autorisée en écriture est nécessaire.'
-                              : 'GO mettra les fichiers locaux à jour.',
+                              ? 'GO will push local commits. Your key needs write access.'
+                              : 'GO will update local files.',
                         ),
                     ] else if (!waiting)
                       const Text(
-                        'État distant inconnu. Vérifie la connexion et la branche de suivi.',
+                        'Remote status unknown. Check your connection and tracking branch.',
                       ),
                   ],
                 ],

@@ -15,7 +15,7 @@ case "$mode" in
     # Some Git packages put git-upload-pack outside the standard PATH.
     if command -v git >/dev/null; then export PATH="$PATH:$(git --exec-path)"; fi
     if ! command -v "$1" >/dev/null; then
-      echo "Commande introuvable ($1). Consulte la section Arch Linux du README." >&2
+      echo "Command not found ($1). See the Arch Linux section of the README." >&2
       exit 127
     fi
     exec "$@"
@@ -25,7 +25,7 @@ case "$mode" in
       exec "$@"
     fi
     ;;
-  *) echo "ANGOON_LAB_MODE accepte auto, native ou nix." >&2; exit 2 ;;
+  *) echo "ANGOON_LAB_MODE accepts auto, native or nix." >&2; exit 2 ;;
 esac
 dir=$(mktemp -d)
 trap 'rm -f "$dir/flake.nix" "$dir/flake.lock"; rmdir "$dir"' EXIT

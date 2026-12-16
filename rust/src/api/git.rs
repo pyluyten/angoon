@@ -32,20 +32,20 @@ pub struct HostCheck {
 pub(crate) fn remote(input: &str) -> Result<(String, String)> {
     ensure!(
         !input.chars().any(|c| c.is_whitespace() || c.is_control()),
-        "Adresse SSH invalide"
+        "Invalid SSH address"
     );
     let resolved = if input.starts_with("ssh://") {
         input.to_owned()
     } else {
-        let (server, path) = input.split_once(':').context("Adresse SSH attendue")?;
+        let (server, path) = input.split_once(':').context("Expected an SSH address")?;
         ensure!(
             server.contains('@') && !server.contains('/'),
-            "Utiliser SSH uniquement"
+            "Only SSH is supported"
         );
         format!("ssh://{server}/{}", path.trim_start_matches('/'))
     };
     let url = Url::parse(&resolved)?;
-    let host = url.host_str().context("Hôte manquant")?;
+    let host = url.host_str().context("Missing host")?;
     let port = url.port().unwrap_or(22);
     ensure!(
         port > 0
@@ -61,7 +61,7 @@ pub(crate) fn remote(input: &str) -> Result<(String, String)> {
                 .username()
                 .bytes()
                 .all(|c| c.is_ascii_alphanumeric() || b".-_".contains(&c)),
-        "Format attendu : ssh://git@serveur:22/groupe/notes.git"
+        "Expected format: ssh://git@server:22/group/notes.git"
     );
     Ok((
         url.to_string(),
@@ -81,17 +81,17 @@ pub fn clone_notes(
     let secret = Zeroizing::new(secret);
     let _guard = GIT
         .lock()
-        .map_err(|_| anyhow::anyhow!("Moteur Git indisponible"))?;
+        .map_err(|_| anyhow::anyhow!("Git engine unavailable"))?;
     let (url, endpoint) = remote(&address)?;
     ensure!(
         branch.is_empty() || git2::Branch::name_is_valid(&branch)?,
-        "Branche invalide"
+        "Invalid branch"
     );
     let root = Path::new(&root);
     let destination = root.join("notes");
     ensure!(
         !destination.try_exists()?,
-        "Un carnet existe déjà. Aucun remplacement."
+        "A notebook already exists. Nothing was replaced."
     );
     let trust = root.join("hosts");
     fs::create_dir_all(&trust)?;
@@ -112,26 +112,26 @@ pub fn clone_notes(
             let hash = cert
                 .as_hostkey()
                 .and_then(|k| k.hash_sha256())
-                .ok_or_else(|| git2::Error::from_str("Empreinte SSH indisponible"))?;
+                .ok_or_else(|| git2::Error::from_str("SSH fingerprint unavailable"))?;
             let fingerprint = format!("SHA256:{}", STANDARD_NO_PAD.encode(hash));
             verified.set(expected == Some(&fingerprint));
             observed = Some(fingerprint);
             if !verified.get() {
-                return Err(git2::Error::from_str("Hôte SSH non vérifié"));
+                return Err(git2::Error::from_str("Unverified SSH host"));
             }
             if saved.is_none() && !pin.exists() {
                 fs::write(&pin, expected.unwrap())
-                    .map_err(|_| git2::Error::from_str("Échec de mémorisation de l’hôte"))?;
+                    .map_err(|_| git2::Error::from_str("Could not save the host fingerprint"))?;
             }
             Ok(CertificateCheckStatus::CertificateOk)
         });
         callbacks.credentials(|_, user, allowed| {
             if !verified.get() || attempted || !allowed.is_ssh_memory() {
-                return Err(git2::Error::from_str("Authentification SSH refusée"));
+                return Err(git2::Error::from_str("SSH authentication failed"));
             }
             attempted = true;
             let pem =
-                std::str::from_utf8(&secret).map_err(|_| git2::Error::from_str("Clé illisible"))?;
+                std::str::from_utf8(&secret).map_err(|_| git2::Error::from_str("Could not read key"))?;
             Cred::ssh_key_from_memory(user.unwrap_or("git"), None, pem, None)
         });
         let mut fetch = FetchOptions::new();
@@ -152,13 +152,13 @@ pub fn clone_notes(
         }
         ensure!(
             verified.get(),
-            "Clé SSH du serveur modifiée pour {endpoint}. Connexion refusée."
+            "The SSH host key for {endpoint} has changed. Connection refused."
         );
     }
     match result {
         Ok(repo) if verified.get() => drop(repo),
-        Ok(_) => bail!("Aucune vérification SSH"),
-        Err(e) => bail!("Clonage impossible ({:?}) : {}", e.class(), e.message()),
+        Ok(_) => bail!("No SSH verification"),
+        Err(e) => bail!("Clone failed ({:?}): {}", e.class(), e.message()),
     }
     fs::rename(staging.path(), destination)?;
     Ok(None)
@@ -189,7 +189,7 @@ pub fn sync_notes(
     let secret = Zeroizing::new(secret);
     let _guard = GIT
         .lock()
-        .map_err(|_| anyhow::anyhow!("Moteur Git indisponible"))?;
+        .map_err(|_| anyhow::anyhow!("Git engine unavailable"))?;
     crate::sync::run(Path::new(&root), action, &secret, &message, &expected)
 }
 
@@ -218,7 +218,7 @@ pub struct MergeChoice {
 pub fn preview_merge(root: String) -> Result<MergePlan> {
     let _guard = GIT
         .lock()
-        .map_err(|_| anyhow::anyhow!("Moteur Git indisponible"))?;
+        .map_err(|_| anyhow::anyhow!("Git engine unavailable"))?;
     crate::merge::preview(Path::new(&root))
 }
 
@@ -233,7 +233,7 @@ pub fn apply_merge(
     let secret = Zeroizing::new(secret);
     let _guard = GIT
         .lock()
-        .map_err(|_| anyhow::anyhow!("Moteur Git indisponible"))?;
+        .map_err(|_| anyhow::anyhow!("Git engine unavailable"))?;
     let root = Path::new(&root);
     crate::sync::run(root, SyncAction::Fetch, &secret, "", &[])?;
     crate::merge::apply(root, &branch, &local_id, &remote_id, choices)

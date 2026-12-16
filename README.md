@@ -1,24 +1,24 @@
 # Angoon
 
-I have isseues with git-journal. Loved it, but sorry. 
+angoon is a markdown editor with git synchronization, mostly for android. I have isseues with git-journal. Loved it, but sorry. Welcome, angoon.
 
-(mostly) vibe coded rangoon for linux and now uses it daily 
-https://gitlab.com/pyluyten/rangoon
+git journal does not offer to solve sync issues. angoon has a screen for this.
+git journal does not expose file system. angoon exposes notes as read only. (ssh-key, .git, are obviously not exposed.)
 
-so time to have something light for android.
-welcome, angoon.
-
-# git journal limits
-
-- you cannot fix a conflict, you delete repo and create it again 
-- cannot access files outside of git-journal because it uses obsolete system
-- pretty sure i deleted notes outside of git-journal but it put it back for some reason
+angoon will keep growing to solve my needs. make a bug report if it does something wrong.
 
 
+## Platforms
+
+- Linux : The real use case is android, but i will try to grow the Linux build to replace rangoon which I use as of today https://gitlab.com/pyluyten/rangoon
+- Windws : it may also help me on windows but I am not sure to invest much time in it!
 
 
+## techs & testing contributing 
 
-## Laboratoire Flutter Linux
+dart flutter git2 
+
+
 
 ### Arch Linux
 
@@ -336,3 +336,22 @@ flutter build apk --debug --target-platform android-arm64,android-x64
 Le test SSH lance un serveur OpenSSH temporaire sur la boucle locale,
 avec une clé dédiée et une commande limitée au dépôt fictif.
 Il ne nécessite ni compte chez un hébergeur, ni clé SSH personnelle.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

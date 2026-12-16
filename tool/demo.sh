@@ -16,7 +16,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
 # No user-supplied shell syntax in sshd's forced command.
-[[ $dir =~ ^/[a-zA-Z0-9_./-]+$ ]] || { echo "Chemin de démonstration non pris en charge." >&2; exit 1; }
+[[ $dir =~ ^/[a-zA-Z0-9_./-]+$ ]] || { echo "Unsupported demo path." >&2; exit 1; }
 conflicts=0
 if [[ ${1:-} == conflicts ]]; then conflicts=1; shift; fi
 fixture="$dir/fixture"
@@ -24,29 +24,29 @@ fixture="$dir/fixture"
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   git init -q --initial-branch=main --template= "$fixture"
-  mkdir "$fixture/Carnet"
-  cp assets/notes/*.md "$fixture/Carnet/"
-  cat > "$fixture/accueil.md" <<'NOTE'
-# Bienvenue au laboratoire
+  mkdir "$fixture/Notebook"
+  cp assets/notes/*.md "$fixture/Notebook/"
+  cat > "$fixture/welcome.md" <<'NOTE'
+# Welcome to the lab
 
-Ces notes proviennent d’un **vrai clone Git** via SSH sur cette machine.
+These notes come from a **real Git repository** cloned over SSH on this computer.
 
-## À essayer
+## Things to try
 
-- [x] Vérifier l’empreinte du serveur et cloner le dépôt
-- [ ] Chercher *miel* avec **Ctrl + F**
-- [ ] Afficher le Markdown avec le bouton de code
-- [ ] Ouvrir un autre dossier en lecture seule avec **Ctrl + O**
+- [x] Verify the server fingerprint and clone the repository
+- [ ] Search for *honey* with **Ctrl + F**
+- [ ] View the Markdown source with the code button
+- [ ] Open another folder in read-only mode with **Ctrl + O**
 
-> Le serveur et ce clone disparaîtront à la fermeture de la session.
+> Closing this session will stop the server and delete the clone.
 NOTE
   if (( conflicts )); then
-    for name in Courses Voyages Rêve Jardin; do
-      printf '# %s\n\nVersion commune de %s.\n' "$name" "$name" >"$fixture/Carnet/$name.md"
+    for name in Shopping Travel Dream Garden; do
+      printf '# %s\n\nShared version of %s.\n' "$name" "$name" >"$fixture/Notebook/$name.md"
     done
   fi
   git -C "$fixture" add .
-  git -C "$fixture" -c user.name=Angoon -c user.email=lab@localhost commit -qm "Carnet du laboratoire"
+  git -C "$fixture" -c user.name=Angoon -c user.email=lab@localhost commit -qm "Lab notebook"
   git clone -q --bare --no-local "$fixture" "$dir/remote.git"
 )
 
@@ -92,22 +92,22 @@ if (( conflicts )); then
     local_repo="$ANGOON_LAB_HOME/notes"
     git clone -q --no-local "$dir/remote.git" "$local_repo"
     git -C "$local_repo" remote set-url origin "$ANGOON_DEMO_URL"
-    for side in local distant; do
+    for side in local remote; do
       work="$fixture"
       if [[ $side == local ]]; then work="$local_repo"; fi
-      for name in Courses Voyages Ajout; do
-        printf '# %s\n\nChangement sur le poste %s.\n' "$name" "$side" >"$work/Carnet/$name.md"
+      for name in Shopping Travel Addition; do
+        printf '# %s\n\nChange on the %s side.\n' "$name" "$side" >"$work/Notebook/$name.md"
       done
       if [[ $side == local ]]; then
-        rm "$work/Carnet/Jardin.md"
-        echo 'Une idée de plus' >>"$work/Carnet/Rêve.md"
+        rm "$work/Notebook/Garden.md"
+        echo 'One more idea' >>"$work/Notebook/Dream.md"
       else
-        rm "$work/Carnet/Rêve.md"
-        echo 'Semer les carottes' >>"$work/Carnet/Jardin.md"
-        echo '# Accord automatique' >"$work/accord.md"
+        rm "$work/Notebook/Dream.md"
+        echo 'Sow carrots' >>"$work/Notebook/Garden.md"
+        echo '# Automatic merge' >"$work/agreement.md"
       fi
       git -C "$work" add .
-      git -C "$work" commit -qm "Changements sur le poste $side"
+      git -C "$work" commit -qm "Changes on the $side side"
     done
     git -C "$fixture" push -q "$dir/remote.git" main
     mkdir "$ANGOON_LAB_HOME/hosts"
@@ -115,21 +115,21 @@ if (( conflicts )); then
   )
   if [[ ${1:-} == --test ]]; then
     flutter test --no-pub -r expanded tool/conflicts_test.dart
-    git -C "$dir/remote.git" show main:Carnet/Courses.md | grep -Fx '# Fusion'
+    git -C "$dir/remote.git" show main:Notebook/Shopping.md | grep -Fx '# Merge'
     exit
   fi
-  echo "Ouvre Sync puis Résoudre pour examiner les cinq conflits."
+  echo "Open Sync and select Resolve to review the five conflicts."
   flutter run -d linux "$@"
   exit
 fi
 if [[ ${1:-} == --test ]]; then
   export ANGOON_TEST_HOST="$(ssh-keygen -lf "$dir/host.pub" | cut -d' ' -f2)"
   flutter test --no-pub -r expanded tool/demo_test.dart
-  remaining=$(git -C "$dir/remote.git" ls-tree --name-only main -- accueil.md)
+  remaining=$(git -C "$dir/remote.git" ls-tree --name-only main -- welcome.md)
   test -z "$remaining"
-  git -C "$dir/remote.git" show main:essai.md | grep -Fx '# Essai'
+  git -C "$dir/remote.git" show main:writing.md | grep -Fx '# Writing'
   exit
 fi
-echo "Dans Angoon, clique sur Cloner, génère la clé puis compare cette empreinte avant de confirmer."
+echo "In Angoon, select Clone, generate a key and compare this fingerprint before confirming."
 ssh-keygen -lf "$dir/host.pub" | cut -d' ' -f2
 flutter run -d linux "$@"

@@ -45,10 +45,10 @@ class MainActivity : FlutterActivity() {
                         val intent = share(content, name)
                         runOnUiThread {
                             try {
-                                startActivity(Intent.createChooser(intent, "Partager une copie"))
+                                startActivity(Intent.createChooser(intent, "Share a copy"))
                                 result.success(null)
                             } catch (_: Exception) {
-                                result.error("share", "Partage impossible.", null)
+                                result.error("share", "Could not share this note.", null)
                             }
                         }
                     }
@@ -70,8 +70,8 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             } catch (_: Exception) {
-                if (call.method == "share") result.error("share", "Partage impossible.", null)
-                else result.error("vault", "Accès à la clé SSH impossible. Clé existante conservée.", null)
+                if (call.method == "share") result.error("share", "Could not share this note.", null)
+                else result.error("vault", "Could not access the SSH key. The existing key is unchanged.", null)
             }
         }
     }

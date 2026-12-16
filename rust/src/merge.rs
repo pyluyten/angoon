@@ -15,7 +15,7 @@ fn version(
     let Some(entry) = entry else { return Ok(None) };
     if entry.mode != 0o100644 {
         *supported = false;
-        return Ok(Some("Type de fichier spécial".into()));
+        return Ok(Some("Special file type".into()));
     }
     let blob = repo.find_blob(entry.id)?;
     if blob.size() <= *budget && !blob.is_binary() {
@@ -25,7 +25,7 @@ fn version(
         }
     }
     *supported = false;
-    Ok(Some("Contenu binaire, trop volumineux ou non UTF-8".into()))
+    Ok(Some("Binary, oversized or non-UTF-8 content".into()))
 }
 
 // Rebuild a fresh in-memory index on approval. No native handle or draft
@@ -34,7 +34,7 @@ fn prepare(repo: &Repository) -> Result<(MergePlan, Index)> {
     let state = status(repo)?;
     ensure!(
         !state.blocked && state.changes.is_empty(),
-        "Le carnet contient des changements locaux."
+        "The notebook has local changes."
     );
     let branch = state.branch;
     let local = repo.head()?.peel_to_commit()?;
@@ -42,10 +42,10 @@ fn prepare(repo: &Repository) -> Result<(MergePlan, Index)> {
         .find_reference(&format!("refs/remotes/origin/{branch}"))?
         .peel_to_commit()?;
     let (a, b) = repo.graph_ahead_behind(local.id(), remote.id())?;
-    ensure!(a > 0 && b > 0, "Les branches ne divergent plus.");
+    ensure!(a > 0 && b > 0, "The branches no longer diverge.");
     let base = repo.find_commit(
         repo.merge_base(local.id(), remote.id())
-            .context("Aucun ancêtre commun")?,
+            .context("No common ancestor")?,
     )?;
     let diff = repo.diff_tree_to_tree(Some(&base.tree()?), Some(&remote.tree()?), None)?;
     let incoming = diff
@@ -73,7 +73,7 @@ fn prepare(repo: &Repository) -> Result<(MergePlan, Index)> {
             .iter()
             .flatten()
             .next()
-            .context("Conflit illisible")?;
+            .context("Could not read conflict")?;
         let path = String::from_utf8_lossy(&first.path);
         let mut supported = entries.iter().flatten().count() >= 2
             && entries.iter().flatten().all(|e| e.path == first.path)
@@ -124,16 +124,16 @@ pub(crate) fn apply(
     let (plan, mut index) = prepare(&repo)?;
     ensure!(
         plan.branch == branch && plan.local_id == local_id && plan.remote_id == remote_id,
-        "Les versions ont changé. Annule et relance la vérification."
+        "The versions have changed. Cancel and check again."
     );
     ensure!(
         choices.len() == plan.conflicts.len(),
-        "Décisions incomplètes"
+        "Incomplete decisions"
     );
     for (item, choice) in plan.conflicts.iter().zip(choices) {
         ensure!(
             item.supported && choice.path == item.path,
-            "Conflit non résolu ou non pris en charge"
+            "Unresolved or unsupported conflict"
         );
         let path = Path::new(&item.path);
         let conflict = index.conflict_get(path)?;
@@ -146,7 +146,7 @@ pub(crate) fn apply(
                 entry.file_size = choice.text.len() as u32;
                 Some(entry)
             }
-            _ => anyhow::bail!("Choix de résolution invalide"),
+            _ => anyhow::bail!("Invalid resolution"),
         };
         index.conflict_remove(path)?;
         if let Some(mut entry) = selected {
@@ -154,7 +154,7 @@ pub(crate) fn apply(
             index.add(&entry)?;
         }
     }
-    ensure!(!index.has_conflicts(), "Conflits restants");
+    ensure!(!index.has_conflicts(), "Conflicts remain");
     let tree = repo.find_tree(index.write_tree_to(&repo)?)?;
     let local = repo.find_commit(local_id.parse()?)?;
     let remote = repo.find_commit(remote_id.parse()?)?;
@@ -163,7 +163,7 @@ pub(crate) fn apply(
         None,
         &sig,
         &sig,
-        "Fusion des notes",
+        "Merge notes",
         &tree,
         &[&local, &remote],
     )?;
@@ -171,7 +171,7 @@ pub(crate) fn apply(
     let state = status(&repo)?;
     ensure!(
         state.branch == branch && !state.blocked && state.changes.is_empty(),
-        "Le carnet a changé."
+        "The notebook has changed."
     );
     repo.checkout_tree(
         tree.as_object(),

@@ -17,7 +17,7 @@ class LinuxGitEngine extends NativeGitEngine {
     final home = env['ANGOON_LAB_HOME'] ?? '$base/angoon-lab';
     if (!home.startsWith('/') || home == '/') {
       throw ArgumentError(
-        'ANGOON_LAB_HOME doit désigner un dossier absolu dédié.',
+        'ANGOON_LAB_HOME must be an absolute path to a dedicated folder.',
       );
     }
     return LinuxGitEngine(
@@ -42,7 +42,7 @@ class LinuxGitEngine extends NativeGitEngine {
     if (!await _publicFile.exists()) return null;
     final key = (await _publicFile.readAsString()).trim();
     if (!key.startsWith('ssh-ed25519 ')) {
-      throw StateError('Clé publique Linux illisible.');
+      throw StateError('Could not read the Linux public key.');
     }
     return key;
   }
@@ -59,7 +59,7 @@ class LinuxGitEngine extends NativeGitEngine {
   @override
   Future<void> storeIdentity(String publicLine, Uint8List bytes) async {
     if (await publicKey() != null) {
-      throw StateError('Une identité existe déjà.');
+      throw StateError('An identity already exists.');
     }
     await home.create(recursive: true);
     if (sessionOnly) {
@@ -74,7 +74,7 @@ class LinuxGitEngine extends NativeGitEngine {
     }
     final process = await Process.start('secret-tool', [
       'store',
-      '--label=Angoon · Clé SSH Linux',
+      '--label=Angoon · Linux SSH key',
       ..._attributes(publicLine),
     ]);
     unawaited(process.stdout.drain<void>());
@@ -82,9 +82,7 @@ class LinuxGitEngine extends NativeGitEngine {
     process.stdin.add(bytes);
     await process.stdin.close();
     if (await process.exitCode != 0) {
-      throw StateError(
-        'Impossible de sauvegarder la clé. Déverrouille le trousseau Linux.',
-      );
+      throw StateError('Could not save the key. Unlock your Linux keyring.');
     }
     await _publicFile.create(exclusive: true);
     await _publicFile.writeAsString('$publicLine\n', flush: true);
@@ -96,14 +94,14 @@ class LinuxGitEngine extends NativeGitEngine {
     if (sessionOnly && _sessionKey == null) await createKey();
     if (_sessionKey != null) return Uint8List.fromList(_sessionKey!);
     final line = await publicKey();
-    if (line == null) throw StateError('Génère une clé Linux.');
+    if (line == null) throw StateError('Generate a Linux key.');
     final result = await Process.run('secret-tool', [
       'lookup',
       ..._attributes(line),
     ], stdoutEncoding: null);
     final bytes = result.stdout as Uint8List;
     if (result.exitCode != 0 || bytes.isEmpty) {
-      throw StateError('Clé introuvable. Vérifie le trousseau Linux.');
+      throw StateError('Key not found. Check your Linux keyring.');
     }
     return bytes;
   }

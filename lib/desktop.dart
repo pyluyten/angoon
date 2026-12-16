@@ -112,8 +112,8 @@ class _DesktopNotebookState extends State<DesktopNotebook>
         source = target;
         search.clear();
         selected = switch (source) {
-          _Source.samples => 'idees.md',
-          _Source.clone when env['ANGOON_DEMO_URL'] != null => 'accueil.md',
+          _Source.samples => 'ideas.md',
+          _Source.clone when env['ANGOON_DEMO_URL'] != null => 'welcome.md',
           _ => null,
         };
         notes = [];
@@ -132,13 +132,13 @@ class _DesktopNotebookState extends State<DesktopNotebook>
         _Source.folder => await loadRepositoryNotes(folder!, skipHidden: true),
         _Source.clone =>
           clone == null
-              ? throw StateError('Le dépôt a été déplacé.')
+              ? throw StateError('The repository has moved.')
               : await loadRepositoryNotes(clone!),
       };
       notes.sort(preferences.order.compare);
     } catch (e) {
       notes = [];
-      error = 'Lecture impossible.\n$e';
+      error = 'Could not read notes.\n$e';
     } finally {
       if (mounted) {
         setState(() {
@@ -155,13 +155,13 @@ class _DesktopNotebookState extends State<DesktopNotebook>
           .invokeMethod<String>('chooseDirectory');
       if (!mounted || path == null || loading) return;
       if (path == '/' || path == env['HOME']) {
-        message('Choisis un sous-dossier contenant tes notes.');
+        message('Choose a subfolder containing your notes.');
         return;
       }
       folder = Directory(path);
       await load(target: _Source.folder);
     } on PlatformException catch (e) {
-      if (mounted) message(e.message ?? 'Impossible d’ouvrir ce dossier.');
+      if (mounted) message(e.message ?? 'Could not open this folder.');
     }
   }
 
@@ -258,12 +258,12 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                   preferences: preferences,
                   changed: changed,
                   active: switch (source) {
-                    _Source.samples => 'Carnet local',
+                    _Source.samples => localBook,
                     _Source.clone => books.active ?? legacyBook,
                     _Source.folder => folder!.path,
                   },
                   books: {
-                    'Carnet local': () => load(target: _Source.samples),
+                    localBook: () => load(target: _Source.samples),
                     for (final name in books.names)
                       name: () {
                         books.select(name);
@@ -281,7 +281,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                               books[name],
                               existing: true,
                               laboratory: true,
-                              bookName: name,
+                              bookName: bookLabel(name),
                             ),
                           ),
                         )
@@ -320,11 +320,11 @@ class _DesktopNotebookState extends State<DesktopNotebook>
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final label = switch (source) {
-      _Source.samples => 'Carnet local',
-      _Source.clone => books.active ?? legacyBook,
+      _Source.samples => bookLabel(localBook),
+      _Source.clone => bookLabel(books.active ?? legacyBook),
       _Source.folder =>
         folder!.uri.pathSegments.where((p) => p.isNotEmpty).lastOrNull ??
-            'Dossier',
+            'Folder',
     };
     return ColoredBox(
       color: colors.surfaceContainerLow,
@@ -386,8 +386,8 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                         child: Text(
                           error ??
                               (notes.isEmpty
-                                  ? 'Aucun fichier Markdown'
-                                  : 'Aucune note trouvée'),
+                                  ? 'No Markdown files'
+                                  : 'No notes found'),
                         ),
                       ),
                     ),
@@ -461,7 +461,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Aperçu mobile',
+                    tooltip: 'Mobile preview',
                     icon: const Icon(Icons.phone_android_outlined),
                     onPressed: loading || error != null
                         ? null
@@ -482,12 +482,12 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                               }),
                   ),
                   IconButton(
-                    tooltip: 'Ouvrir un dossier (Ctrl+O)',
+                    tooltip: 'Open folder (Ctrl+O)',
                     onPressed: loading ? null : openFolder,
                     icon: const Icon(Icons.folder_open_outlined),
                   ),
                   IconButton(
-                    tooltip: 'Actualiser (F5)',
+                    tooltip: 'Refresh (F5)',
                     onPressed: loading ? null : () => load(),
                     icon: const Icon(Icons.refresh),
                   ),
@@ -495,7 +495,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                   if (store != null)
                     FloatingActionButton.small(
                       heroTag: null,
-                      tooltip: 'Nouvelle note',
+                      tooltip: 'New note',
                       shape: const CircleBorder(),
                       onPressed: loading ? null : () => edit(),
                       child: const Icon(Icons.add),
@@ -548,23 +548,21 @@ class _DesktopNotebookState extends State<DesktopNotebook>
               ),
               if (!selecting && store != null)
                 IconButton(
-                  tooltip: 'Modifier',
+                  tooltip: 'Edit',
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: loading ? null : () => edit(note),
                 ),
               IconButton(
-                tooltip: sourceView
-                    ? 'Afficher le rendu'
-                    : 'Afficher la source',
+                tooltip: sourceView ? 'Show preview' : 'Show source',
                 icon: Icon(sourceView ? Icons.visibility_outlined : Icons.code),
                 onPressed: () => setState(() => sourceView = !sourceView),
               ),
               IconButton(
-                tooltip: 'Copier le Markdown',
+                tooltip: 'Copy Markdown',
                 icon: const Icon(Icons.copy_outlined, size: 20),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: note.markdown));
-                  if (mounted) message('Markdown copié');
+                  if (mounted) message('Markdown copied');
                 },
               ),
             ],
@@ -605,12 +603,12 @@ class _DesktopNotebookState extends State<DesktopNotebook>
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  store == null ? 'Lecture seule' : 'Édition locale',
+                  store == null ? 'Read only' : 'Local editing',
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
               ),
               Text(
-                sourceView ? 'Source Markdown' : 'Aperçu Markdown',
+                sourceView ? 'Markdown source' : 'Markdown preview',
                 style: Theme.of(context).textTheme.labelMedium
                     ?.copyWith(color: colors.primary),
               ),

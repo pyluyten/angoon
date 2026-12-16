@@ -23,8 +23,12 @@ Future<bool> addRepository(
     final success = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            ClonePage(engine, laboratory: linux, demoUrl: demo, bookName: name),
+        builder: (_) => ClonePage(
+          engine,
+          laboratory: linux,
+          demoUrl: demo,
+          bookName: bookLabel(name),
+        ),
       ),
     );
     if (success != true) return false;
@@ -32,8 +36,9 @@ Future<bool> addRepository(
     return true;
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Ajout impossible. $e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not add repository. $e')));
     }
     return false;
   }
@@ -51,7 +56,7 @@ class _NameDialogState extends State<_NameDialog> {
   String? error;
   void submit() {
     final issue = widget.books.names.contains(name)
-        ? 'Ce nom est déjà utilisé.'
+        ? 'This name is already in use.'
         : Repositories.validate(name);
     if (issue == null) {
       Navigator.pop(context, name);
@@ -62,13 +67,13 @@ class _NameDialogState extends State<_NameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Ajouter un dépôt Git'),
+    title: const Text('Add Git repository'),
     scrollable: true,
     content: TextField(
       autofocus: true,
       decoration: InputDecoration(
-        labelText: 'Nom du carnet',
-        hintText: 'Travail',
+        labelText: 'Notebook name',
+        hintText: 'Work',
         errorText: error,
         errorMaxLines: 2,
       ),
@@ -78,9 +83,9 @@ class _NameDialogState extends State<_NameDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Annuler'),
+        child: const Text('Cancel'),
       ),
-      FilledButton(onPressed: submit, child: const Text('Continuer')),
+      FilledButton(onPressed: submit, child: const Text('Continue')),
     ],
   );
 }
@@ -126,7 +131,7 @@ class _RemoveDialogState extends State<_RemoveDialog> {
       if (clean(status)) {
         final latest = await engine.sync(SyncAction.inspect);
         if (!clean(latest) || latest.branch != status!.branch) {
-          throw StateError('Le dépôt a changé. Vérifie son état.');
+          throw StateError('The repository has changed. Check its status.');
         }
       }
       await widget.books.remove(widget.name);
@@ -134,7 +139,7 @@ class _RemoveDialogState extends State<_RemoveDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          error = 'Suppression impossible. $e';
+          error = 'Could not remove repository. $e';
           deleting = false;
         });
       }
@@ -148,18 +153,18 @@ class _RemoveDialogState extends State<_RemoveDialog> {
       future: inspection,
       builder: (context, snapshot) {
         final status = snapshot.data;
-        final name = widget.name;
+        final name = bookLabel(widget.name);
         final ready = snapshot.connectionState == ConnectionState.done;
         final colors = Theme.of(context).colorScheme;
         return AlertDialog(
           scrollable: true,
-          title: Text('Supprimer « $name » de cet appareil ?'),
+          title: Text('Remove “$name” from this device?'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Cette action efface les fichiers et l’historique de la copie locale. Le serveur et les autres carnets restent intacts. La clé SSH reste sur cet appareil.',
+                'This deletes the local files and Git history. The server and other notebooks are unaffected. The SSH key stays on this device.',
               ),
               const SizedBox(height: 12),
               if (!ready || deleting)
@@ -169,13 +174,11 @@ class _RemoveDialogState extends State<_RemoveDialog> {
               else if (!clean(status)) ...[
                 Text(
                   status == null || status.blocked || status.ahead == null
-                      ? 'Impossible de garantir que toutes les modifications ont été envoyées.'
-                      : 'Fichiers modifiés ou ajoutés : ${status.changes.length}. Commits en avance au dernier relevé : ${status.ahead}.',
+                      ? 'Angoon could not verify that all changes were pushed.'
+                      : 'Changed or added files: ${status.changes.length}. Commits ahead at last check: ${status.ahead}.',
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  'Les changements non envoyés seront perdus. Recopie « $name » pour confirmer.',
-                ),
+                Text('Unpushed changes will be lost. Type “$name” to confirm.'),
                 TextField(
                   autocorrect: false,
                   enableSuggestions: false,
@@ -187,7 +190,7 @@ class _RemoveDialogState extends State<_RemoveDialog> {
           actions: [
             TextButton(
               onPressed: deleting ? null : () => Navigator.pop(context, false),
-              child: const Text('Annuler'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -201,7 +204,7 @@ class _RemoveDialogState extends State<_RemoveDialog> {
                       (!clean(status) && typed != name)
                   ? null
                   : () => remove(status),
-              child: const Text('Supprimer'),
+              child: const Text('Delete'),
             ),
           ],
         );

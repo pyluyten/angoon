@@ -15,10 +15,10 @@ fn callbacks<'a>(pin: String, secret: &'a [u8]) -> RemoteCallbacks<'a> {
         let hash = cert
             .as_hostkey()
             .and_then(|k| k.hash_sha256())
-            .ok_or_else(|| git2::Error::from_str("Empreinte SSH indisponible"))?;
+            .ok_or_else(|| git2::Error::from_str("SSH fingerprint unavailable"))?;
         if format!("SHA256:{}", STANDARD_NO_PAD.encode(hash)) != pin {
             return Err(git2::Error::from_str(
-                "Clé SSH du serveur modifiée. Connexion refusée.",
+                "The SSH host key has changed. Connection refused.",
             ));
         }
         checked.set(true);
@@ -27,11 +27,11 @@ fn callbacks<'a>(pin: String, secret: &'a [u8]) -> RemoteCallbacks<'a> {
     let mut attempted = false;
     cb.credentials(move |_, user, allowed| {
         if !verified.get() || attempted || !allowed.is_ssh_memory() {
-            return Err(git2::Error::from_str("Authentification SSH refusée"));
+            return Err(git2::Error::from_str("SSH authentication failed"));
         }
         attempted = true;
         let pem =
-            std::str::from_utf8(secret).map_err(|_| git2::Error::from_str("Clé illisible"))?;
+            std::str::from_utf8(secret).map_err(|_| git2::Error::from_str("Could not read key"))?;
         Cred::ssh_key_from_memory(user.unwrap_or("git"), None, pem, None)
     });
     cb
@@ -40,18 +40,18 @@ fn callbacks<'a>(pin: String, secret: &'a [u8]) -> RemoteCallbacks<'a> {
 pub(crate) fn status(repo: &Repository) -> Result<SyncStatus> {
     let head = repo
         .head()
-        .context("Branche locale absente ou sans premier commit")?;
-    ensure!(head.is_branch(), "HEAD détachée");
+        .context("Missing local branch or initial commit")?;
+    ensure!(head.is_branch(), "Detached HEAD");
     let branch = head
         .shorthand()
-        .context("Nom de branche illisible")?
+        .context("Could not read branch name")?
         .to_owned();
     let mut opts = StatusOptions::new();
     opts.include_untracked(true).recurse_untracked_dirs(true);
     let mut changes = vec![];
     let mut blocked = repo.state() != RepositoryState::Clean || repo.index()?.has_conflicts();
     for entry in repo.statuses(Some(&mut opts))?.iter() {
-        let path = entry.path().context("Chemin non UTF-8")?;
+        let path = entry.path().context("Non-UTF-8 path")?;
         let flags = entry.status();
         let kind = if flags == Status::WT_NEW {
             "+"
@@ -101,7 +101,7 @@ pub(crate) fn run(
     expected: &[String],
 ) -> Result<SyncStatus> {
     let repo = Repository::open(root.join("notes"))?;
-    ensure!(!repo.is_bare(), "Dépôt sans fichiers de travail");
+    ensure!(!repo.is_bare(), "Repository has no working tree");
     let initial = status(&repo)?;
     if matches!(action, SyncAction::Inspect) {
         return Ok(initial);
@@ -113,9 +113,9 @@ pub(crate) fn run(
     if matches!(action, SyncAction::Commit) {
         ensure!(
             !initial.blocked && !initial.changes.is_empty() && initial.changes == expected,
-            "Liste des changements modifiée. Vérifie les fichiers."
+            "Changes have been updated. Check the files."
         );
-        ensure!(!message.trim().is_empty(), "Message de commit vide");
+        ensure!(!message.trim().is_empty(), "Empty commit message");
         let mut index = repo.index()?;
         for change in expected {
             let path = Path::new(&change[2..]);
@@ -145,16 +145,16 @@ pub(crate) fn run(
             .as_deref()
             == Some("origin")
             && cfg.get_string(&format!("branch.{branch}.merge")).ok() == Some(local.clone()),
-        "Branche de suivi absente ou différente"
+        "Missing or mismatched tracking branch"
     );
     let origin = repo.find_remote("origin")?;
-    let (url, endpoint) = remote(origin.url().context("Adresse SSH absente")?)?;
+    let (url, endpoint) = remote(origin.url().context("Missing SSH address")?)?;
     ensure!(
         origin.pushurl()?.is_none(),
-        "Adresse d’envoi distincte non prise en charge"
+        "Separate push URLs are unsupported"
     );
     let pin =
-        fs::read_to_string(root.join("hosts").join(endpoint)).context("Empreinte SSH absente")?;
+        fs::read_to_string(root.join("hosts").join(endpoint)).context("Missing SSH fingerprint")?;
     let mut remote = repo.remote_anonymous(&url)?;
     let mut fetch = FetchOptions::new();
     fetch.remote_callbacks(callbacks(pin.clone(), secret));
@@ -164,7 +164,7 @@ pub(crate) fn run(
             .list()?
             .iter()
             .any(|r| r.name() == local && repo.refname_to_id(&tracking).ok() == Some(r.oid())),
-        "Branche distante introuvable"
+        "Remote branch not found"
     );
     let current = status(&repo)?;
     if matches!(action, SyncAction::Fetch) {
@@ -175,7 +175,7 @@ pub(crate) fn run(
             && !current.blocked
             && current.branch == *branch
             && repo.refname_to_id(&local)? == old,
-        "État local modifié. Vérifie le carnet."
+        "Local state has changed. Check the notebook."
     );
     let target = repo.refname_to_id(&tracking)?;
     match repo.graph_ahead_behind(old, target)? {
@@ -202,11 +202,11 @@ pub(crate) fn run(
             opts.remote_callbacks(cb);
             remote
                 .push(&[format!("{local}:{local}")], Some(&mut opts))
-                .context("Envoi refusé. Commit conservé sur cet appareil")?;
-            ensure!(accepted.get(), "Envoi non confirmé");
+                .context("Push rejected. Commit kept on this device")?;
+            ensure!(accepted.get(), "Push not confirmed");
             repo.reference(&tracking, old, true, "Angoon push")?;
         }
-        _ => anyhow::bail!("Historiques divergents. Fusion manuelle nécessaire."),
+        _ => anyhow::bail!("Branches have diverged. Manual merge required."),
     }
     status(&repo)
 }

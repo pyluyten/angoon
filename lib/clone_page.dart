@@ -45,7 +45,7 @@ class _ClonePageState extends State<ClonePage> {
     loadKey();
   }
 
-  Future<void> loadKey() => run('Lecture de la clé…', () async {
+  Future<void> loadKey() => run('Reading key…', () async {
     publicKey = await widget.engine.publicKey();
     loaded = true;
   });
@@ -73,9 +73,9 @@ class _ClonePageState extends State<ClonePage> {
     }
   }
 
-  Future<void> browse(Uri uri) => run('Ouverture du navigateur…', () async {
+  Future<void> browse(Uri uri) => run('Opening browser…', () async {
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      throw StateError('Impossible d’ouvrir le navigateur.');
+      throw StateError('Could not open the browser.');
     }
   });
 
@@ -85,17 +85,17 @@ class _ClonePageState extends State<ClonePage> {
         : hosting!.project(project.text)?.address ?? '';
     final ref = branch.text.trim();
     if (url.isEmpty) {
-      setState(() => error = 'Saisis une adresse SSH.');
+      setState(() => error = 'Enter an SSH address.');
       return;
     }
-    await run('Connexion SSH et clonage…', () async {
+    await run('Connecting over SSH and cloning…', () async {
       final host = await widget.engine.clone(url, ref);
       if (!mounted) return;
       if (host != null) {
         final accepted = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Vérifier le serveur SSH'),
+            title: const Text('Verify SSH server'),
             scrollable: true,
             content: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,18 +111,18 @@ class _ClonePageState extends State<ClonePage> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Compare cette empreinte avec celle publiée par ton hébergeur ou fournie par l’administrateur. Confirme seulement si elles correspondent.',
+                  'Compare this fingerprint with the one published by your hosting provider or supplied by your administrator. Confirm only if they match.',
                 ),
               ],
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Annuler'),
+                child: const Text('Cancel'),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Confirmer et cloner'),
+                child: const Text('Confirm and clone'),
               ),
             ],
           ),
@@ -133,7 +133,7 @@ class _ClonePageState extends State<ClonePage> {
           ref,
           approved: host.fingerprint,
         );
-        if (pending != null) throw StateError('Serveur non confirmé');
+        if (pending != null) throw StateError('Server not verified');
       }
       if (mounted) Navigator.pop(context, true);
     });
@@ -155,7 +155,7 @@ class _ClonePageState extends State<ClonePage> {
       canPop: !busy,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.existing ? 'Assistant Git' : 'Cloner un dépôt'),
+          title: Text(widget.existing ? 'Git setup' : 'Clone a repository'),
         ),
         body: SafeArea(
           child: ListView(
@@ -171,7 +171,7 @@ class _ClonePageState extends State<ClonePage> {
                 ),
               if (widget.existing) ...[
                 const Text(
-                  'Ce dépôt est déjà cloné. Tu peux copier la clé publique ou ouvrir les réglages du projet. Le dépôt actuel reste en place.',
+                  'This repository is already cloned. You can copy the public key or open the project settings. Your local copy will stay in place.',
                 ),
                 const SizedBox(height: 16),
               ],
@@ -196,28 +196,28 @@ class _ClonePageState extends State<ClonePage> {
                 const SizedBox(height: 24),
               ],
               Text(
-                '1. Autoriser cet appareil',
+                '1. Authorize this device',
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
               Text(
                 demo
-                    ? 'Essai local sur cet ordinateur. La clé de session sera autorisée automatiquement et le carnet supprimé à la fermeture du laboratoire.'
-                    : 'Ajoute cette clé publique au dépôt chez ton hébergeur. La lecture suffit pour cloner. Pour envoyer des modifications, autorise aussi l’écriture.',
+                    ? 'This demo runs on your computer. Angoon will authorize the session key automatically and delete the notebook when you close the lab.'
+                    : 'Add this public key to the repository on your hosting service. Read access is enough to clone. Enable write access to push changes.',
               ),
               const SizedBox(height: 12),
               if (!loaded && !busy)
                 OutlinedButton(
                   onPressed: loadKey,
-                  child: const Text('Réessayer'),
+                  child: const Text('Try again'),
                 ),
               if (loaded && publicKey == null)
                 FilledButton.tonalIcon(
                   icon: const Icon(Icons.key),
-                  label: const Text('Générer une clé Ed25519'),
+                  label: const Text('Generate Ed25519 key'),
                   onPressed: busy
                       ? null
-                      : () => run('Création de la clé…', () async {
+                      : () => run('Generating key…', () async {
                           publicKey = await widget.engine.createKey();
                         }),
                 ),
@@ -228,7 +228,7 @@ class _ClonePageState extends State<ClonePage> {
                 ),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.copy),
-                  label: const Text('Copier la clé publique'),
+                  label: const Text('Copy public key'),
                   onPressed: busy
                       ? null
                       : () async {
@@ -238,7 +238,7 @@ class _ClonePageState extends State<ClonePage> {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Clé publique copiée'),
+                                content: Text('Public key copied'),
                               ),
                             );
                           }
@@ -249,8 +249,8 @@ class _ClonePageState extends State<ClonePage> {
                 const SizedBox(height: 28),
                 Text(
                   widget.existing
-                      ? '2. Réglages du dépôt'
-                      : '2. Choisir le dépôt',
+                      ? '2. Repository settings'
+                      : '2. Choose a repository',
                   style: theme.textTheme.titleLarge,
                 ),
                 const SizedBox(height: 16),
@@ -267,14 +267,14 @@ class _ClonePageState extends State<ClonePage> {
                   enabled: !busy,
                   decoration: InputDecoration(
                     labelText: hosting == Hosting.github
-                        ? 'Propriétaire / dépôt'
-                        : 'Groupe ou compte / projet',
-                    hintText: 'alice/mes-notes',
+                        ? 'Owner / repository'
+                        : 'Group or account / project',
+                    hintText: 'alice/my-notes',
                     helperText:
-                        'Ou colle le lien du dépôt sur ${hosting!.host}',
+                        'Or paste the repository URL from ${hosting!.host}',
                     helperMaxLines: 2,
                     errorText: target == null && project.text.isNotEmpty
-                        ? 'Format attendu : alice/mes-notes'
+                        ? 'Expected format: alice/my-notes'
                         : null,
                     border: const OutlineInputBorder(),
                   ),
@@ -299,20 +299,20 @@ class _ClonePageState extends State<ClonePage> {
                             ? null
                             : () => browse(hosting!.createUrl),
                         icon: const Icon(Icons.open_in_new, size: 16),
-                        label: const Text('Créer sur le site'),
+                        label: const Text('Create on website'),
                       ),
                     TextButton.icon(
                       onPressed: busy || target == null
                           ? null
                           : () => browse(target.settingsUrl),
                       icon: const Icon(Icons.key, size: 16),
-                      label: const Text('Ouvrir les clés de déploiement'),
+                      label: const Text('Open deploy keys'),
                     ),
                   ],
                 ),
                 Text(
-                  'Sur ${hosting!.label}, ouvre Deploy keys, colle la clé publique et valide.'
-                  '${widget.existing ? '' : ' Pour un nouveau dépôt, ajoute un premier fichier Markdown.'}',
+                  'On ${hosting!.label}, open Deploy keys, paste the public key and save.'
+                  '${widget.existing ? '' : ' For a new repository, add a Markdown file first.'}',
                   style: theme.textTheme.bodySmall,
                 ),
               ] else if (!widget.existing)
@@ -323,8 +323,8 @@ class _ClonePageState extends State<ClonePage> {
                   autocorrect: false,
                   enableSuggestions: false,
                   decoration: const InputDecoration(
-                    labelText: 'Adresse SSH',
-                    hintText: 'git@serveur:groupe/notes.git',
+                    labelText: 'SSH address',
+                    hintText: 'git@server:group/notes.git',
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -336,16 +336,16 @@ class _ClonePageState extends State<ClonePage> {
                   autocorrect: false,
                   enableSuggestions: false,
                   decoration: const InputDecoration(
-                    labelText: 'Branche (facultatif)',
-                    hintText: 'Branche par défaut',
+                    labelText: 'Branch (optional)',
+                    hintText: 'Default branch',
                     border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
                   widget.laboratory
-                      ? 'Les modifications restent dans le profil Linux. Aucune synchronisation automatique.'
-                      : 'Les notes seront stockées sur cet appareil dans l’espace privé d’Angoon. Aucune synchronisation automatique.',
+                      ? 'Changes stay in your Linux profile. Sync is manual.'
+                      : 'Angoon stores notes in its private storage on this device. Sync is manual.',
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
@@ -356,7 +356,7 @@ class _ClonePageState extends State<ClonePage> {
                       ? null
                       : clone,
                   icon: const Icon(Icons.download),
-                  label: const Text('Cloner'),
+                  label: const Text('Clone'),
                 ),
               ],
               if (progress != null) ...[

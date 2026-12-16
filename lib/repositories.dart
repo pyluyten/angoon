@@ -4,7 +4,15 @@ import 'dart:io';
 import 'git_engine.dart';
 import 'linux_engine.dart';
 
+// These keys also identify existing notebooks in saved profiles.
+const localBook = 'Carnet local';
 const legacyBook = 'Dépôt Git';
+
+String bookLabel(String key) => switch (key) {
+  localBook => 'Local notebook',
+  legacyBook => 'Git repository',
+  _ => key,
+};
 
 /// The original checkout stays at profile/notes. A new notebook gets its
 /// own vault, host pins and checkout. Only encoded names enter paths.
@@ -21,8 +29,8 @@ class Repositories {
     if (name.isEmpty ||
         utf8.encode(name).length > 96 ||
         RegExp(r'[/\\\x00-\x1f]').hasMatch(name) ||
-        ['.', '..', legacyBook, 'Carnet local'].contains(name)) {
-      return 'Choisis un nom court, sans chemin et non réservé.';
+        ['.', '..', legacyBook, localBook].contains(name)) {
+      return 'Choose a short, non-reserved name without a path.';
     }
     return null;
   }
@@ -34,7 +42,7 @@ class Repositories {
     final type = await FileSystemEntity.type(path, followLinks: false);
     if (type == FileSystemEntityType.notFound) return false;
     if (type != FileSystemEntityType.directory) {
-      throw const FileSystemException('Dossier de dépôt invalide');
+      throw const FileSystemException('Invalid repository folder');
     }
     return true;
   }
@@ -76,7 +84,7 @@ class Repositories {
 
   Future<NativeGitEngine> prepare(String name) async {
     if (validate(name) != null || _books.containsKey(name)) {
-      throw const FormatException('Nom indisponible.');
+      throw const FormatException('Name unavailable.');
     }
     final root = await profile.root;
     final id = _id(name);
@@ -87,7 +95,7 @@ class Repositories {
     }
     final engine = _engine(root, id);
     if (await _directory('${await engine.root}/notes')) {
-      throw const FormatException('Ce dépôt existe déjà.');
+      throw const FormatException('This repository already exists.');
     }
     return engine;
   }
@@ -95,7 +103,7 @@ class Repositories {
   Future<void> _pending = Future.value();
 
   Future<void> select(String name) {
-    if (!_books.containsKey(name)) throw StateError('Dépôt inconnu');
+    if (!_books.containsKey(name)) throw StateError('Unknown repository');
     active = name;
     return _pending = _pending.then((_) => _remember(name));
   }
@@ -110,7 +118,7 @@ class Repositories {
   }
 
   Future<void> register(String name, NativeGitEngine engine) async {
-    if (await engine.notebook() == null) throw StateError('Clonage incomplet');
+    if (await engine.notebook() == null) throw StateError('Incomplete clone');
     _books[name] = engine;
     await select(name);
   }
@@ -124,7 +132,7 @@ class Repositories {
         !await _directory(home) ||
         !await _directory('$home/notes') ||
         !await _directory('$home/notes/.git')) {
-      throw StateError('Suppression refusée, dossier Git non reconnu.');
+      throw StateError('Cannot remove an unrecognized Git folder.');
     }
     // Never delete the profile itself, its local notebook, or a linked folder.
     final checkout = Directory('$home/notes');

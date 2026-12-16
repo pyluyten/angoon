@@ -33,7 +33,7 @@ class MemoryStore extends NoteStore {
 }
 
 void main() {
-  test('Horodatage et noms simples', () {
+  test('Timestamps and simple file names', () {
     expect(suggestedName(DateTime(2026, 1, 2, 3, 4, 5)), '2026-01-02_03-04-05');
     expect(filenameFor(' Été.md '), 'Été.md');
     for (final name in ['', '.md', '.git', '../secret', 'a/b', r'a\b']) {
@@ -41,7 +41,7 @@ void main() {
     }
   });
   test(
-    'Création exclusive, sauvegarde et refus des changements externes',
+    'Exclusive creation, saving and protection against external changes',
     () async {
       final root = await Directory.systemTemp.createTemp('angoon-notes-');
       addTearDown(() => root.delete(recursive: true));
@@ -60,7 +60,7 @@ void main() {
     },
   );
 
-  test('Recherche sur le titre seul et les noms accentués', () {
+  test('Search titles and accented file names', () {
     const note = Note('projet/École.md', 'Idées de Noël', 'Contenu');
     expect(note.matches(' idees DE noel '), isTrue);
     expect(note.matches('ecole'), isTrue);
@@ -69,7 +69,7 @@ void main() {
   });
 
   test(
-    'Refuser tout le lot si une note a changé, ne pas suivre les liens',
+    'Reject the entire batch if a note changed and never follow links',
     () async {
       final root = await Directory.systemTemp.createTemp('angoon-delete-');
       addTearDown(() => root.delete(recursive: true));
@@ -92,9 +92,7 @@ void main() {
     },
   );
 
-  testWidgets('Appui long, retour, annulation et suppression filtrée', (
-    t,
-  ) async {
+  testWidgets('Long press, back, cancel and delete filtered notes', (t) async {
     final store = MemoryStore();
     for (final name in ['Idées A', 'Idées B', 'Autre']) {
       await store.create(name);
@@ -110,39 +108,39 @@ void main() {
     expect(find.text('Autre'), findsNothing);
     await t.longPress(find.text('Idées A'));
     await t.pumpAndSettle();
-    expect(find.text('1 sélectionnée'), findsOneWidget);
+    expect(find.text('1 selected'), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    expect(find.byTooltip('Supprimer la sélection'), findsNothing);
+    expect(find.byTooltip('Delete selected notes'), findsNothing);
     await t.longPress(find.text('Idées A'));
     await t.pumpAndSettle();
     await t.tap(find.text('Idées B'));
     await t.pumpAndSettle();
-    expect(find.text('2 sélectionnées'), findsOneWidget);
-    for (final action in ['Annuler', 'Supprimer']) {
+    expect(find.text('2 selected'), findsOneWidget);
+    for (final action in ['Cancel', 'Delete']) {
       expect(store.entries.length, 3);
-      await t.tap(find.byTooltip('Supprimer la sélection'));
+      await t.tap(find.byTooltip('Delete selected notes'));
       await t.pumpAndSettle();
       expect(find.text('Idées B.md'), findsOneWidget);
       await t.tap(find.text(action));
       await t.pumpAndSettle();
     }
     expect(store.entries.keys, ['Autre.md']);
-    expect(find.text('Aucune note trouvée'), findsOneWidget);
-    await t.tap(find.byTooltip('Effacer'));
+    expect(find.text('No notes found'), findsOneWidget);
+    await t.tap(find.byTooltip('Clear'));
     await t.pumpAndSettle();
     expect(find.text('Autre'), findsOneWidget);
     await t.longPress(find.text('Autre'));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Supprimer la sélection'));
+    await t.tap(find.byTooltip('Delete selected notes'));
     await t.pumpAndSettle();
-    expect(find.text('Supprimer cette note ?'), findsOneWidget);
-    await t.tap(find.text('Supprimer'));
+    expect(find.text('Delete this note?'), findsOneWidget);
+    await t.tap(find.text('Delete'));
     await t.pumpAndSettle();
     expect(store.entries, isEmpty);
   });
 
-  testWidgets('Création et modification sur mobile', (tester) async {
+  testWidgets('Create and edit a note on mobile', (tester) async {
     final store = MemoryStore();
     await tester.pumpWidget(
       MaterialApp(
@@ -150,26 +148,26 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Nouvelle note'));
+    await tester.tap(find.byTooltip('New note'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Ma note');
-    await tester.tap(find.text('Créer'));
+    await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '# Bon');
     await tester.pump(const Duration(milliseconds: 200));
     await tester.enterText(find.byType(TextField), '# Bonjour');
     await tester.pump(const Duration(milliseconds: 299));
     expect(store.writes, 0);
-    expect(find.text('Modifications en attente'), findsOneWidget);
+    expect(find.text('Pending changes'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
     expect(store.writes, 1);
     await tester.pumpAndSettle();
     expect(store.entries['Ma note.md']!.title, 'Bonjour');
-    await tester.tap(find.byTooltip('Terminer'));
+    await tester.tap(find.byTooltip('Done'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bonjour'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Modifier'), findsNothing);
+    expect(find.byTooltip('Edit'), findsNothing);
     await tester.tap(find.text('Bonjour', findRichText: true));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '# Salut');

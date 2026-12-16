@@ -24,7 +24,7 @@ private val rootColumns = arrayOf(Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID,
 private val documentColumns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
     Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED)
 
-private fun unavailable(): Nothing = throw FileNotFoundException("Document indisponible")
+private fun unavailable(): Nothing = throw FileNotFoundException("Document unavailable")
 private fun File.mode() = try { Os.lstat(path).st_mode } catch (_: android.system.ErrnoException) { 0 }
 private fun File.directory() = OsConstants.S_ISDIR(mode())
 private fun visible(name: String) = name.isNotEmpty() && !name.startsWith('.') &&
@@ -70,7 +70,7 @@ class AngoonDocumentsProvider : DocumentsProvider() {
     private fun books(): List<Entry> = buildList {
         val profile = app.noBackupFilesDir.canonicalFile
         val local = File(profile, "local")
-        if (local.directory()) add(Entry("local", "Carnet local", local, true))
+        if (local.directory()) add(Entry("local", "Local notebook", local, true))
         fun checkout(home: File, key: String, title: String) {
             val notes = File(home, "notes")
             if (!notes.directory() || !File(notes, ".git").directory()) return
@@ -81,7 +81,7 @@ class AngoonDocumentsProvider : DocumentsProvider() {
             } else "original"
             add(Entry("git:$key:$token", title, notes, true))
         }
-        checkout(profile, "legacy", "Dépôt Git")
+        checkout(profile, "legacy", "Git repository")
         val parent = File(profile, "repositories")
         if (!parent.directory()) return@buildList
         for (home in parent.listFiles().orEmpty().sortedBy { it.name }) {
@@ -154,7 +154,7 @@ class AngoonDocumentsProvider : DocumentsProvider() {
 
     override fun openDocument(documentId: String, mode: String,
         signal: CancellationSignal?): ParcelFileDescriptor {
-        if (mode != "r") throw SecurityException("Lecture seule")
+        if (mode != "r") throw SecurityException("Read only")
         signal?.throwIfCanceled()
         val entry = resolve(documentId)
         val file = entry.file ?: unavailable()

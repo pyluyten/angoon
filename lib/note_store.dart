@@ -16,7 +16,7 @@ String filenameFor(String input) {
   if (name.isEmpty ||
       name.startsWith('.') ||
       RegExp(r'[/\\\x00-\x1f]').hasMatch(name)) {
-    throw const FormatException('Choisis un nom sans chemin ni point initial.');
+    throw const FormatException('Enter a name without a path or leading dot.');
   }
   return '$name.md';
 }
@@ -53,7 +53,7 @@ class NoteStore {
     try {
       await file.create(exclusive: true);
     } on PathExistsException {
-      throw const FormatException('Ce nom existe déjà. Choisis-en un autre.');
+      throw const FormatException('This name is taken. Choose another.');
     }
     return Note.parse(filename, '');
   }
@@ -65,13 +65,13 @@ class NoteStore {
           (p) =>
               p.isEmpty || p == '.' || p == '..' || p.toLowerCase() == '.git',
         )) {
-      throw const FormatException('Chemin de note invalide.');
+      throw const FormatException('Invalid note path.');
     }
     var path = directory.path;
     for (final part in parts) {
       if (await FileSystemEntity.type(path, followLinks: false) !=
           FileSystemEntityType.directory) {
-        throw const FormatException('Dossier déplacé ou remplacé.');
+        throw const FormatException('The folder has moved or been replaced.');
       }
       path = '$path/$part';
     }
@@ -83,7 +83,7 @@ class NoteStore {
     if (await FileSystemEntity.type(file.path, followLinks: false) !=
             FileSystemEntityType.file ||
         await file.readAsString() != note.markdown) {
-      throw FormatException('Fichier modifié ou déplacé : ${note.filename}');
+      throw FormatException('File changed or moved: ${note.filename}');
     }
     return file;
   }
@@ -111,7 +111,7 @@ class NoteStore {
               FileSystemEntityType.file ||
           await file.readAsString() != previous.markdown) {
         throw const FormatException(
-          'Fichier modifié ou déplacé. Copie ton brouillon avant de quitter.',
+          'The file has changed or moved. Copy your draft before leaving.',
         );
       }
       await staged.rename(file.path);

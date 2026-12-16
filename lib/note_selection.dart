@@ -29,18 +29,18 @@ mixin NoteSelection<T extends StatefulWidget> on State<T> {
         child: Row(
           children: [
             IconButton(
-              tooltip: 'Quitter la sélection',
+              tooltip: 'Exit selection',
               icon: const Icon(Icons.close),
               onPressed: cancelSelection,
             ),
             Expanded(
               child: Text(
-                '${_marked.length} sélectionnée${_marked.length == 1 ? '' : 's'}',
+                '${_marked.length} selected',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
             IconButton(
-              tooltip: 'Supprimer la sélection',
+              tooltip: 'Delete selected notes',
               color: colors.error,
               icon: const Icon(Icons.delete_outline),
               onPressed: () async {
@@ -57,7 +57,7 @@ mixin NoteSelection<T extends StatefulWidget> on State<T> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text(
-                        'Suppression interrompue. Vérifie les fichiers dans la liste actualisée.',
+                        'Deletion stopped. Check the files in the refreshed list.',
                       ),
                     ),
                   );
@@ -100,9 +100,7 @@ class _DeleteNotesState extends State<_DeleteNotes> {
     return PopScope<bool>(
       canPop: !busy,
       child: AlertDialog(
-        title: Text(
-          count == 1 ? 'Supprimer cette note ?' : 'Supprimer $count notes ?',
-        ),
+        title: Text(count == 1 ? 'Delete this note?' : 'Delete $count notes?'),
         content: SizedBox(
           width: 380,
           child: ListView.builder(
@@ -113,8 +111,8 @@ class _DeleteNotesState extends State<_DeleteNotes> {
               child: i == 0
                   ? Text(
                       widget.git
-                          ? 'Les fichiers seront supprimés sur cet appareil. Pour partager les suppressions, crée un commit puis utilise GO dans Sync.'
-                          : 'Les fichiers seront supprimés définitivement de cet appareil.',
+                          ? 'Angoon will delete these files on this device. To sync the deletions, create a commit and tap GO in Sync.'
+                          : 'This will permanently delete the files from this device.',
                     )
                   : Text(
                       widget.notes[i - 1].filename,
@@ -129,7 +127,7 @@ class _DeleteNotesState extends State<_DeleteNotes> {
         actions: [
           TextButton(
             onPressed: busy ? null : () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -137,7 +135,7 @@ class _DeleteNotesState extends State<_DeleteNotes> {
               foregroundColor: colors.onError,
             ),
             onPressed: busy ? null : delete,
-            child: const Text('Supprimer'),
+            child: const Text('Delete'),
           ),
         ],
       ),

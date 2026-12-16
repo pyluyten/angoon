@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  test('Les préférences survivent à la réouverture du profil', () async {
+  test('Preferences survive reopening the profile', () async {
     final dir = await Directory.systemTemp.createTemp('angoon-settings-');
     addTearDown(() => dir.delete(recursive: true));
     final settings = ListPreferences();
@@ -31,7 +31,7 @@ void main() {
     expect(restored.excerpts, isFalse);
   });
 
-  testWidgets('Le thème suit les paramètres puis le système', (tester) async {
+  testWidgets('Theme follows settings and system changes', (tester) async {
     final platform = tester.binding.platformDispatcher;
     addTearDown(platform.clearPlatformBrightnessTestValue);
     platform.platformBrightnessTestValue = Brightness.light;
@@ -39,7 +39,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Paramètres'));
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     Brightness current() =>
         Theme.of(tester.element(find.byType(AlertDialog))).brightness;
@@ -62,26 +62,24 @@ void main() {
       primary(),
       angoonTheme(Brightness.light, accent: Accent.red).colorScheme.primary,
     );
-    await choose('Sombre');
+    await choose('Dark');
     expect(
       primary(),
       angoonTheme(Brightness.dark, accent: Accent.red).colorScheme.primary,
     );
     expect(current(), Brightness.dark);
-    await choose('Clair');
+    await choose('Light');
     platform.platformBrightnessTestValue = Brightness.dark;
     await tester.pumpAndSettle();
     expect(current(), Brightness.light);
-    await choose('Auto (système)');
+    await choose('Auto (system)');
     expect(current(), Brightness.dark);
     platform.platformBrightnessTestValue = Brightness.light;
     await tester.pumpAndSettle();
     expect(current(), Brightness.light);
   });
 
-  testWidgets('Tri et navigation depuis le tiroir sur petit écran', (
-    tester,
-  ) async {
+  testWidgets('Sorting and drawer navigation on small screens', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(340, 660);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -103,7 +101,7 @@ void main() {
       NoteOrder.recent,
       NoteOrder.ascending,
     ]) {
-      await tester.tap(find.byTooltip('Trier les notes'));
+      await tester.tap(find.byTooltip('Sort notes'));
       await tester.pumpAndSettle();
       await tester.tapAt(tester.getCenter(find.text(order.label)));
       await tester.pumpAndSettle();
@@ -116,11 +114,11 @@ void main() {
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(Drawer)).width, closeTo(289, 1));
-    await tester.tap(find.text('Paramètres'));
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Afficher les extraits'));
+    await tester.tap(find.text('Show excerpts'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Fermer'));
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(find.text('texte'), findsNothing);
     await tester.tap(find.byTooltip('Menu'));

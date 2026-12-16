@@ -65,7 +65,7 @@ class _NewNoteState extends State<_NewNote> {
           busy = false;
           error = e is FormatException
               ? e.message
-              : 'Création impossible. Vérifie le nom et le dossier.';
+              : 'Could not create the note. Check the name and folder.';
         });
       }
     }
@@ -75,7 +75,7 @@ class _NewNoteState extends State<_NewNote> {
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
     child: AlertDialog(
-      title: const Text('Nouvelle note'),
+      title: const Text('New note'),
       scrollable: true,
       content: TextField(
         controller: name,
@@ -83,12 +83,12 @@ class _NewNoteState extends State<_NewNote> {
         enabled: !busy,
         onSubmitted: (_) => create(),
         decoration: InputDecoration(
-          labelText: 'Nom du fichier',
+          labelText: 'File name',
           suffixText: '.md',
           errorText: error,
           errorMaxLines: 3,
           suffixIcon: IconButton(
-            tooltip: 'Utiliser l’horodatage',
+            tooltip: 'Use timestamp',
             icon: const Icon(Icons.schedule),
             onPressed: suggest,
           ),
@@ -97,11 +97,11 @@ class _NewNoteState extends State<_NewNote> {
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context),
-          child: const Text('Annuler'),
+          child: const Text('Cancel'),
         ),
         FilledButton(
           onPressed: busy ? null : create,
-          child: const Text('Créer'),
+          child: const Text('Create'),
         ),
       ],
     ),
@@ -167,7 +167,7 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
       pending = null;
       error = e is FormatException
           ? e.message
-          : 'Échec de la sauvegarde locale.';
+          : 'Could not save on this device.';
       closing = false;
     } finally {
       if (mounted) {
@@ -197,19 +197,19 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
             Text(saved.filename, overflow: TextOverflow.ellipsis),
             Text(
               error != null
-                  ? 'Non enregistré'
+                  ? 'Unsaved'
                   : pending != null
-                  ? 'Modifications en attente'
+                  ? 'Pending changes'
                   : saving
-                  ? 'Enregistrement…'
-                  : 'Enregistré sur cet appareil',
+                  ? 'Saving…'
+                  : 'Saved on this device',
               style: Theme.of(context).textTheme.labelSmall,
             ),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'Terminer',
+            tooltip: 'Done',
             onPressed: finish,
             icon: const Icon(Icons.check),
           ),
@@ -225,25 +225,23 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
                   TextButton(
                     onPressed: () =>
                         Clipboard.setData(ClipboardData(text: text.text)),
-                    child: const Text('Copier'),
+                    child: const Text('Copy'),
                   ),
-                  TextButton(onPressed: save, child: const Text('Réessayer')),
+                  TextButton(onPressed: save, child: const Text('Try again')),
                   TextButton(
                     onPressed: () async {
                       final discard = await showDialog<bool>(
                         context: context,
                         builder: (ctx) => AlertDialog(
-                          title: const Text(
-                            'Abandonner les modifications non enregistrées ?',
-                          ),
+                          title: const Text('Discard unsaved changes?'),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text('Continuer à écrire'),
+                              child: const Text('Keep writing'),
                             ),
                             TextButton(
                               onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('Abandonner'),
+                              child: const Text('Discard'),
                             ),
                           ],
                         ),
@@ -252,7 +250,7 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
                         Navigator.pop(context, saved);
                       }
                     },
-                    child: const Text('Quitter'),
+                    child: const Text('Exit'),
                   ),
                 ],
               ),
@@ -276,7 +274,7 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
                     decoration: const InputDecoration(
                       contentPadding: EdgeInsets.all(20),
                       border: InputBorder.none,
-                      hintText: 'Écris ta note en Markdown…',
+                      hintText: 'Write your note in Markdown…',
                     ),
                     onChanged: scheduleSave,
                   ),

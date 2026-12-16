@@ -6,17 +6,17 @@ ARCH_PACKAGES := base-devel git openssh $(RUST_PACKAGE) perl clang cmake ninja p
 .PHONY: install-launcher help arch-deps doctor deps build run demo analyze test test-ssh test-keyring check
 
 help:
-	@echo "make arch-deps   Installer les paquets Arch avec pacman (SDK Flutter séparé)"
-	@echo "make doctor      Vérifier les outils et Flutter"
-	@echo "make build       Compiler Angoon Linux en debug"
-	@echo "make install-launcher   Ajouter Angoon au menu des applications Linux"
-	@echo "make run         Ouvrir le laboratoire"
-	@echo "make demo        Essayer le clone SSH local"
-	@echo "make test        Tester Flutter et le pont Rust"
-	@echo "make check       Analyse, tests Flutter, SSH et trousseau"
+	@echo "make arch-deps   Install Arch packages with pacman (Flutter SDK separate)"
+	@echo "make doctor      Check tools and Flutter"
+	@echo "make build       Build Angoon for Linux in debug mode"
+	@echo "make install-launcher   Add Angoon to the Linux applications menu"
+	@echo "make run         Open the lab"
+	@echo "make demo        Try cloning over local SSH"
+	@echo "make test        Test Flutter and the Rust bridge"
+	@echo "make check       Run analysis, Flutter, SSH and keyring tests"
 
 arch-deps:
-	@test -f /etc/arch-release || { echo "Cette cible nécessite Arch Linux."; exit 1; }
+	@test -f /etc/arch-release || { echo "This target requires Arch Linux."; exit 1; }
 	sudo pacman -S --needed $(ARCH_PACKAGES)
 
 doctor:
@@ -30,7 +30,7 @@ build: deps
 
 install-launcher: build
 	@set -eu; set -- build/linux/*/debug/bundle/data/org.angoon.Laboratoire.desktop; \
-	test "$$#" -eq 1 && test -f "$$1" || { echo "Lanceur Linux introuvable ou ambigu"; exit 1; }; \
+	test "$$#" -eq 1 && test -f "$$1" || { echo "Missing or ambiguous Linux launcher"; exit 1; }; \
 	install -Dm644 "$$1" "$${XDG_DATA_HOME:-$$HOME/.local/share}/applications/org.angoon.Laboratoire.desktop"
 
 run:
