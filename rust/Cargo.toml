@@ -1,5 +1,6 @@
 [package]
 name = "angoon_git"
+authors = ["Pierre-Yves Luyten"]
 version = "0.1.0"
 edition = "2021"
 license = "GPL-2.0-only"

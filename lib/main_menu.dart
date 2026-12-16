@@ -322,24 +322,27 @@ class MainMenu extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.info_outline),
               title: const Text('About'),
-              onTap: () => choose(() {
-                showAboutDialog(
-                  context: context,
-                  applicationName: 'Angoon',
-                  applicationIcon: const _AngoonIcon(56),
-                  children: [
-                    const Text(
-                      'Offline Markdown notebook with manual Git sync.',
-                    ),
-                  ],
-                );
-              }),
+              onTap: () => choose(() => _showAbout(context)),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+void _showAbout(BuildContext context) {
+  showAboutDialog(
+    context: context,
+    applicationName: 'Angoon',
+    applicationIcon: const _AngoonIcon(56),
+    children: const [
+      Text('Offline Markdown notebook with manual Git sync.'),
+      SizedBox(height: 16),
+      Text('Authors', style: TextStyle(fontWeight: FontWeight.bold)),
+      Text('Pierre-Yves Luyten'),
+    ],
+  );
 }
 
 Future<void> savePreferences(

@@ -8,6 +8,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('Main menu opens About with the author credit', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Notebook(previewNotes: [])),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('About'));
+    await tester.pumpAndSettle();
+    expect(find.text('Authors'), findsOneWidget);
+    expect(find.text('Pierre-Yves Luyten'), findsOneWidget);
+  });
+
   test('Preferences survive reopening the profile', () async {
     final dir = await Directory.systemTemp.createTemp('angoon-settings-');
     addTearDown(() => dir.delete(recursive: true));
@@ -41,6 +54,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    expect(find.text('About'), findsNothing);
     Brightness current() =>
         Theme.of(tester.element(find.byType(AlertDialog))).brightness;
     Future<void> choose(String label) async {

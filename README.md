@@ -32,6 +32,10 @@ even if the real use case is android, flutter has this nice interest!
 
 see CONTRIBUTING.md for details
 
+## Authors
+
+- Pierre-Yves Luyten
+
 ## License
 
 Angoon is licensed under the [GNU General Public License, version 2 only](LICENSE) (`GPL-2.0-only`).

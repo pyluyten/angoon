@@ -1,0 +1,19 @@
+Welcome to Angoon!
+
+Happy to see *you* here. Angoon is an open source notes application. Sync feature is very powerful because it leverages *git* command. Editing & other features are more limited & UI is thought to be simple, easy.
+
+Angoon is multi-repository. You might customize theme. Importantly, I will keep adding features to it!
+
+# How to use git & angoon?
+
+- Add a repository
+- Geenerate your SSH key using the button
+  *android : angoon stores private key in private storage it is totally invisible for other applications*
+- Then you need to "own" one remote git repository. If you do not know git, various services offer free git hosting, like github or gitlab, but Angoon is compatible with any git service supportign SSH key. Create an account somewhere, then define add the *public* key you copied above.
+- done
+
+After you edit notes, do not forget to use the sync button & follow up what is written.
+
+
+
+
