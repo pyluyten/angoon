@@ -1,24 +1,21 @@
 # Angoon
 
-![overview](assets/screenshots/10%20notebook.png)
-![editing](assets/screenshots/20%20editing.png)
-
 angoon is a markdown editor with git synchronization, mostly for android.
 
+<img src="assets/screenshots/10%20notebook.png" alt="overview" width="220">
+<img src="assets/screenshots/20%20editing.png" alt="editing" width="220">
 
-
-
-I have isseues with git-journal. Loved it, but sorry. Welcome, angoon.
+I have issues with git-journal. Loved it, but sorry. Welcome, angoon.
 
 git journal does not offer to solve sync issues. angoon has a screen for this.
 
-![sync](assets/screenshots/50%20sync.png)
+<img src="assets/screenshots/50%20sync.png" alt="sync" width="220">
 
 git journal does not expose file system. angoon exposes notes as read only. (ssh-key, .git, are obviously not exposed.)
 
 angoon will keep growing to solve my needs. make a bug report if it does something wrong.
 
-![settings](assets/screenshots/90%20settings.png)
+<img src="assets/screenshots/90%20settings.png" alt="settings" width="220">
 
 - angoon has built in sync
 - git assistant
