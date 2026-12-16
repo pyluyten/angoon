@@ -97,12 +97,17 @@ class MainMenu extends StatelessWidget {
     required this.preferences,
     required this.changed,
     this.clone,
+    this.repositories = const [],
+    this.assist,
+    this.remove,
     this.open,
   });
   final Map<String, VoidCallback> books;
   final String active;
   final ListPreferences preferences;
   final VoidCallback changed;
+  final Iterable<String> repositories;
+  final ValueChanged<String>? assist, remove;
   final VoidCallback? clone, open;
 
   @override
@@ -150,7 +155,7 @@ class MainMenu extends StatelessWidget {
                 selected: entry.key == active,
                 selectedTileColor: theme.colorScheme.secondaryContainer,
                 leading: Icon(
-                  entry.key == 'Dépôt Git'
+                  repositories.contains(entry.key) || entry.key == 'Dépôt Git'
                       ? Icons.account_tree_outlined
                       : Icons.book_outlined,
                 ),
@@ -159,13 +164,40 @@ class MainMenu extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                trailing: entry.key == active ? const Icon(Icons.check) : null,
+                trailing: repositories.contains(entry.key) && assist != null
+                    ? PopupMenuButton<String>(
+                        tooltip: 'Options de ${entry.key}',
+                        onSelected: (action) => choose(
+                          () => (action == 'assist' ? assist! : remove!)(
+                            entry.key,
+                          ),
+                        ),
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: 'assist',
+                            child: Text('Assistant Git'),
+                          ),
+                          if (remove != null)
+                            const PopupMenuItem(
+                              value: 'remove',
+                              child: Text('Supprimer de cet appareil'),
+                            ),
+                        ],
+                      )
+                    : entry.key == active
+                    ? const Icon(Icons.check)
+                    : null,
                 onTap: () => choose(entry.value),
               ),
             if (clone != null)
               ListTile(
                 leading: const Icon(Icons.add),
-                title: const Text('Cloner un dépôt'),
+                title: Text(
+                  repositories.isEmpty
+                      ? 'Cloner un dépôt'
+                      : 'Ajouter un dépôt Git',
+                ),
+                subtitle: const Text('GitHub · GitLab · SSH'),
                 onTap: () => choose(clone!),
               ),
             if (open != null)

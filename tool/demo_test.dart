@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:angoon/native/api/git.dart';
 import 'package:angoon/native/frb_generated.dart';
 import 'package:angoon/note_store.dart';
+import 'package:angoon/linux_engine.dart';
+import 'package:angoon/repositories.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,6 +32,22 @@ void main() {
     final host = await clone(null);
     expect(host!.fingerprint, env['ANGOON_TEST_HOST']);
     expect(await clone(host.fingerprint), isNull);
+    final books = Repositories(LinuxGitEngine(Directory(root)));
+    await books.load();
+    final second = await books.prepare('Deuxième');
+    final otherRoot = await second.root;
+    expect(
+      await cloneNotes(
+        root: otherRoot,
+        address: address,
+        branch: '',
+        secret: pair.secret,
+        approved: host.fingerprint,
+      ),
+      isNull,
+    );
+    await books.register('Deuxième', second);
+    expect(books.names, [legacyBook, 'Deuxième']);
     final store = NoteStore(Directory('$root/notes'));
     await store.save(await store.create('essai'), '# Essai');
     Future<SyncStatus> sync(
@@ -46,5 +64,10 @@ void main() {
     expect(status.changes, ['+ essai.md']);
     expect((await sync(SyncAction.commit, changes: status.changes)).ahead, 1);
     expect((await sync(SyncAction.go)).ahead, 0);
+    expect(await File('$otherRoot/notes/essai.md').exists(), false);
+    await books.remove('Deuxième');
+    expect(books.active, legacyBook);
+    expect(await File('$root/notes/essai.md').readAsString(), '# Essai');
+    expect((await sync(SyncAction.fetch)).ahead, 0);
   });
 }

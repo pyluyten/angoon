@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'clone_page.dart';
+import 'repositories.dart';
+import 'repository_actions.dart';
 import 'linux_engine.dart';
 import 'mobile_preview.dart';
 import 'note_store.dart';
@@ -45,6 +47,7 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
   final focus = FocusNode();
   final scroll = ScrollController();
   _Source source = _Source.samples;
+  late final books = Repositories(engine);
   NoteStore? store;
   Future<void> edit([Note? note]) async {
     final result = await editNote(context, store!, note);
@@ -92,8 +95,9 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
     try {
       if (initial && widget.engine == null) {
         await preferences.load(await engine.root);
+        await books.load();
       }
-      clone = await engine.notebook();
+      clone = await books.current.notebook();
       if (!mounted) return;
       if (initial) {
         target = folder != null
@@ -160,17 +164,26 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
   }
 
   Future<void> openClone() async {
-    final success = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ClonePage(
-          engine,
-          laboratory: true,
-          demoUrl: env['ANGOON_DEMO_URL'],
-        ),
-      ),
-    );
-    if (mounted && success == true) await load(target: _Source.clone);
+    if (await addRepository(
+          context,
+          books,
+          linux: true,
+          demo: env['ANGOON_DEMO_URL'],
+        ) &&
+        mounted) {
+      await load(target: _Source.clone);
+    }
+  }
+
+  Future<void> removeBook(String name) async {
+    final wasActive = source == _Source.clone && books.active == name;
+    if (await removeRepository(context, books, name) && mounted) {
+      await load(
+        target: wasActive
+            ? (books.active == null ? _Source.samples : _Source.clone)
+            : null,
+      );
+    }
   }
 
   void message(String text) => ScaffoldMessenger.of(context)
@@ -239,17 +252,37 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
                   changed: changed,
                   active: switch (source) {
                     _Source.samples => 'Carnet local',
-                    _Source.clone => 'Dépôt Git',
+                    _Source.clone => books.active ?? legacyBook,
                     _Source.folder => folder!.path,
                   },
                   books: {
                     'Carnet local': () => load(target: _Source.samples),
-                    if (clone != null)
-                      'Dépôt Git': () => load(target: _Source.clone),
+                    for (final name in books.names)
+                      name: () {
+                        books.select(name);
+                        load(target: _Source.clone);
+                      },
                     if (folder != null)
                       folder!.path: () => load(target: _Source.folder),
                   },
-                  clone: clone == null ? openClone : null,
+                  repositories: books.names,
+                  assist: env['ANGOON_DEMO_URL'] == null
+                      ? (name) => Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ClonePage(
+                              books[name],
+                              existing: true,
+                              laboratory: true,
+                              bookName: name,
+                            ),
+                          ),
+                        )
+                      : null,
+                  remove: removeBook,
+                  clone: clone != null && env['ANGOON_DEMO_URL'] != null
+                      ? null
+                      : openClone,
                   open: openFolder,
                 ),
           body: Row(
@@ -281,7 +314,7 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
     final text = Theme.of(context).textTheme;
     final label = switch (source) {
       _Source.samples => 'Carnet local',
-      _Source.clone => 'Dépôt Git',
+      _Source.clone => books.active ?? legacyBook,
       _Source.folder =>
         folder!.uri.pathSegments.where((p) => p.isNotEmpty).lastOrNull ??
             'Dossier',
@@ -304,7 +337,7 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
             },
             sync: source == _Source.clone && !loading
                 ? () async {
-                    await showSync(context, engine);
+                    await showSync(context, books.current);
                     if (mounted) await load();
                   }
                 : null,
@@ -413,7 +446,7 @@ class _DesktopNotebookState extends State<DesktopNotebook> {
                                 store: store,
                                 settings: preferences,
                                 onSync: source == _Source.clone
-                                    ? () => showSync(context, engine)
+                                    ? () => showSync(context, books.current)
                                     : null,
                                 cloned: source == _Source.clone,
                               ),

@@ -5,6 +5,8 @@ import 'editor.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'clone_page.dart';
+import 'repositories.dart';
+import 'repository_actions.dart';
 import 'git_engine.dart';
 import 'note_store.dart';
 import 'list_preferences.dart';
@@ -33,11 +35,13 @@ class Notebook extends StatefulWidget {
 
 class _NotebookState extends State<Notebook> {
   late final AndroidGitEngine engine = AndroidGitEngine();
+  late final books = Repositories(engine);
   NoteStore? store;
   late final preferences = widget.previewSettings ?? ListPreferences();
   late final Future<void> settings =
       Platform.isAndroid && widget.previewNotes == null
-      ? engine.root.then(preferences.load)
+      ? Future.wait([engine.root.then(preferences.load), books.load()])
+            .then((_) {})
       : Future.value();
   void changed() {
     setState(() {});
@@ -52,7 +56,7 @@ class _NotebookState extends State<Notebook> {
   }
 
   bool local = false;
-  bool hasClone = false;
+
   bool cloned = false;
   void refresh() {
     if (mounted) {
@@ -79,9 +83,8 @@ class _NotebookState extends State<Notebook> {
       store = widget.previewStore;
       return store == null ? preview : await store!.read();
     }
-    final directory = await engine.notebook();
-    hasClone = directory != null;
-    cloned = hasClone && !local;
+    final directory = await books.current.notebook();
+    cloned = directory != null && !local;
     if (!Platform.isAndroid) return loadDemoNotes();
     store = cloned
         ? NoteStore(directory!)
@@ -90,17 +93,20 @@ class _NotebookState extends State<Notebook> {
   }
 
   Future<void> openClone() async {
-    final done = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => ClonePage(engine)),
-    );
-    if (mounted && done == true) {
-      local = false;
-      search.clear();
-      setState(() {
-        cloned = true;
-        notes = load();
-      });
+    if (await addRepository(context, books) && mounted) showBook();
+  }
+
+  void showBook() {
+    local = false;
+    search.clear();
+    refresh();
+  }
+
+  Future<void> removeBook(String name) async {
+    final wasActive = books.active == name;
+    if (await removeRepository(context, books, name) && mounted) {
+      if (wasActive && !local) search.clear();
+      refresh();
     }
   }
 
@@ -122,16 +128,40 @@ class _NotebookState extends State<Notebook> {
         final ready = snapshot.connectionState == ConnectionState.done;
         final preview = widget.previewNotes != null;
         return Scaffold(
-          drawer: MainMenu(
-            preferences: preferences,
-            changed: changed,
-            active: cloned ? 'Dépôt Git' : 'Carnet local',
-            books: {
-              if (!preview || !cloned) 'Carnet local': () => switchBook(true),
-              if (hasClone || cloned) 'Dépôt Git': () => switchBook(false),
-            },
-            clone: ready && !preview && !hasClone ? openClone : null,
-          ),
+          drawer: !ready
+              ? null
+              : MainMenu(
+                  preferences: preferences,
+                  changed: changed,
+                  active: cloned ? books.active ?? legacyBook : 'Carnet local',
+                  books: {
+                    if (!preview || !cloned)
+                      'Carnet local': () => switchBook(true),
+                    if (preview && cloned) legacyBook: () => switchBook(false),
+                    for (final name in books.names)
+                      name: () {
+                        books.select(name);
+                        showBook();
+                      },
+                  },
+                  repositories: books.names,
+                  assist: ready
+                      ? (name) => Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ClonePage(
+                              books[name],
+                              existing: true,
+                              bookName: name,
+                            ),
+                          ),
+                        )
+                      : null,
+                  remove: ready ? removeBook : null,
+                  clone: ready && !preview && Platform.isAndroid
+                      ? openClone
+                      : null,
+                ),
           floatingActionButton: ready && snapshot.hasData && store != null
               ? FloatingActionButton(
                   heroTag: null,
@@ -158,7 +188,7 @@ class _NotebookState extends State<Notebook> {
                           (!preview || widget.previewSync != null)
                       ? () async {
                           await (widget.previewSync?.call() ??
-                              showSync(context, engine));
+                              showSync(context, books.current));
                           refresh();
                         }
                       : null,
@@ -171,7 +201,7 @@ class _NotebookState extends State<Notebook> {
                           child: Text('Impossible de charger les notes.'),
                         );
                       }
-                      if (!snapshot.hasData) {
+                      if (!ready || !snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());
                       }
                       final results =
@@ -185,7 +215,7 @@ class _NotebookState extends State<Notebook> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
                             child: Text(
-                              '${cloned ? 'Dépôt Git' : 'Carnet local'}  ·  ${results.length} note${results.length == 1 ? '' : 's'}',
+                              '${cloned ? books.active ?? legacyBook : 'Carnet local'}  ·  ${results.length} note${results.length == 1 ? '' : 's'}',
                               style: text.labelLarge?.copyWith(
                                 color: colors.primary,
                               ),

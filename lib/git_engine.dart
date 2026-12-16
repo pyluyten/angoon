@@ -34,6 +34,10 @@ abstract interface class GitEngine {
 }
 
 class AndroidGitEngine extends NativeGitEngine {
+  AndroidGitEngine([this.id]);
+  final String? id;
+  Map<String, String?> get _scope => {'repository': id};
+
   @override
   Future<Directory?> notebook() async =>
       Platform.isAndroid ? super.notebook() : null;
@@ -42,18 +46,22 @@ class AndroidGitEngine extends NativeGitEngine {
 
   @override
   Future<String> get root async =>
-      (await storage.invokeMethod<String>('root'))!;
+      (await storage.invokeMethod<String>('root', _scope))!;
 
   @override
-  Future<String?> publicKey() => storage.invokeMethod<String>('public');
+  Future<String?> publicKey() => storage.invokeMethod<String>('public', _scope);
 
   @override
-  Future<void> storeIdentity(String publicLine, Uint8List bytes) => storage
-      .invokeMethod<void>('create', {'public': publicLine, 'secret': bytes});
+  Future<void> storeIdentity(String publicLine, Uint8List bytes) =>
+      storage.invokeMethod<void>('create', {
+        ..._scope,
+        'public': publicLine,
+        'secret': bytes,
+      });
 
   @override
   Future<Uint8List> unlock() async =>
-      (await storage.invokeMethod<Uint8List>('unlock'))!;
+      (await storage.invokeMethod<Uint8List>('unlock', _scope))!;
 }
 
 abstract interface class SyncEngine {

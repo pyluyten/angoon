@@ -11,7 +11,15 @@ enum Hosting {
   Uri get createUrl => Uri.https(host, newPath);
 
   Project? project(String input) {
-    final path = input.trim().replaceFirst(RegExp(r'\.git$'), '');
+    var path = input.trim();
+    // Only strip a known host. Never redirect the browser to user input.
+    for (final prefix in ['https://$host/', 'git@$host:', 'ssh://git@$host/']) {
+      if (path.startsWith(prefix)) {
+        path = path.substring(prefix.length).replaceFirst(RegExp(r'/$'), '');
+        break;
+      }
+    }
+    path = path.replaceFirst(RegExp(r'\.git$'), '');
     final parts = path.split('/');
     if (parts.length < 2 || (this == github && parts.length != 2)) return null;
     final valid = RegExp(r'^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$');

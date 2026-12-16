@@ -20,10 +20,13 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         val channel = MethodChannel(messenger, "angoon/storage", StandardMethodCodec.INSTANCE,
             messenger.makeBackgroundTaskQueue())
-        val root = applicationContext.noBackupFilesDir
-        val vault = IdentityVault(AtomicFile(File(root, "identity.bin")))
+        val profile = applicationContext.noBackupFilesDir
         channel.setMethodCallHandler { call, result ->
             try {
+                val id = call.argument<String>("repository")
+                require(id == null || id.matches(Regex("[A-Za-z0-9_-]{1,128}")))
+                val root = if (id == null) profile else File(profile, "repositories/$id")
+                val vault = IdentityVault(AtomicFile(File(root, "identity.bin")), id)
                 when (call.method) {
                     "root" -> result.success(root.absolutePath)
                     "public" -> result.success(vault.publicLine())
@@ -49,8 +52,8 @@ class MainActivity : FlutterActivity() {
     }
 }
 
-private class IdentityVault(private val file: AtomicFile) {
-    private val alias = "angoon.ssh.v1"
+private class IdentityVault(private val file: AtomicFile, id: String?) {
+    private val alias = if (id == null) "angoon.ssh.v1" else "angoon.ssh.v1.$id"
     private val algorithm = "AES/GCM/NoPadding"
 
     fun publicLine(): String? {

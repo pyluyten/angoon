@@ -140,24 +140,45 @@ F5 relit le disque sans contacter le serveur.
 
 ### Essai avec un hébergeur
 
-En mode persistant, **Cloner** propose **GitHub**, **GitLab** et **SSH**.
-Générer la clé Linux, copier sa partie publique et saisir `compte/dépôt`
-ou le chemin d’un projet GitLab, sous-groupes compris. Angoon construit
+Sur Android et Linux, ouvrir **☰ → Cloner un dépôt**, nommer le carnet puis choisir
+**GitHub**, **GitLab** ou **SSH**. Générer la clé de cet appareil et copier
+sa partie publique. Pour GitHub et GitLab, saisir `compte/dépôt` (sous-groupes
+GitLab acceptés) ou coller le lien HTTPS ou SSH du projet. Angoon construit
 l’adresse SSH. Les boutons ouvrent les pages de création et de configuration
 dans le navigateur. La création du dépôt et l’ajout de la clé restent manuels.
 Voir les instructions de [GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys)
 et de [GitLab](https://docs.gitlab.com/user/project/deploy_keys/).
 Pour une instance auto-hébergée, utiliser **SSH** avec l’adresse complète.
 
+### Gérer plusieurs dépôts
+
+Dans **☰ → Ajouter un dépôt Git**, donner un nom local unique au carnet.
+Chaque dépôt dispose de sa propre clé SSH et de ses empreintes de serveur.
+Le menu permet de passer d’un carnet à l’autre hors ligne. **Sync** concerne
+uniquement le dépôt affiché. Angoon mémorise le dernier dépôt sélectionné.
+Le dépôt des versions précédentes reste à sa place sous le nom **Dépôt Git**.
+
+Le menu **⋮** de chaque dépôt donne accès à **Assistant Git** pour copier
+la clé publique et retrouver les réglages de déploiement. **Supprimer de cet
+appareil** efface la copie locale et son historique après confirmation.
+Le serveur et les autres carnets restent intacts. En cas de changements,
+de commits en avance ou d’état incertain, il faut aussi recopier le nom.
+La vérification est locale et se base sur le dernier état connu du serveur.
+Envoyer les changements à conserver avant de supprimer la copie.
+La clé et les empreintes restent disponibles pour un nouveau clonage sous
+le même nom. Pour retirer l’accès côté serveur, révoquer la clé chez l’hébergeur.
+
+Les démonstrations SSH temporaires restent limitées au serveur local.
+
 Le profil Linux utilise `$XDG_DATA_HOME/angoon-lab` ou, par défaut,
-`~/.local/share/angoon-lab`. Il conserve un clone dans `notes/`, la clé
-publique et les empreintes des serveurs. La clé privée est enregistrée via
+`~/.local/share/angoon-lab`. Les nouveaux clones vivent dans
+`repositories/<identifiant>/notes/`. Le clone historique reste dans `notes/`. La clé privée est enregistrée via
 `secret-tool` dans le trousseau Secret Service de la session Linux.
 Un trousseau déverrouillé est nécessaire pour le clonage persistant.
 Pour isoler un autre essai, fournir un dossier absolu dédié avec
 `ANGOON_LAB_HOME`. Les données Android restent indépendantes.
 
-Un profil prend en charge un seul clone. Les deux plateformes partagent le
+Les deux plateformes partagent le
 moteur Rust, le lecteur Markdown et la recherche. Après une modification de Rust ou de GTK, quitter puis
 relancer pour recompiler la partie native.
 
@@ -213,19 +234,16 @@ Le premier lancement compile aussi OpenSSL, libssh2 et libgit2.
 Le script utilise la fonctionnalité expérimentale Cargo `-Zbuild-std`
 avec les sources Rust fournies par Nix.
 
-1. Appuyer sur **Cloner**, générer la clé et copier la clé publique.
-2. Ajouter cette clé sur le serveur Git avec un accès en lecture au dépôt de test.
-3. Renseigner une adresse comme `git@serveur:groupe/notes.git` ou
-   `ssh://git@serveur:2222/groupe/notes.git`. Laisser la branche vide
-   pour utiliser celle du serveur.
+1. Ouvrir **☰ → Cloner un dépôt**, nommer le carnet et choisir **GitHub**, **GitLab** ou **SSH**.
+2. Générer la clé et copier la clé publique. Indiquer le projet ou l’adresse
+   SSH complète. Laisser la branche vide pour utiliser celle du serveur.
+3. Ajouter la clé au dépôt depuis le navigateur. La lecture suffit pour
+   cloner. Autoriser aussi l’écriture pour envoyer des commits.
 4. Appuyer sur **Cloner**. Comparer l’empreinte SHA-256 affichée avec celle
    obtenue indépendamment auprès de l’hébergeur avant de confirmer.
 
-Le prototype accepte un seul dépôt. Après le clonage, les notes Markdown
-locales remplacent les exemples à l’écran. Les ouvertures suivantes sont
-hors ligne. Le changement de dépôt et l’export ne
-sont pas encore disponibles. Une désinstallation supprime le dépôt local
-et la clé de cet appareil. Conserver les originaux sur le serveur.
+Une désinstallation Android supprime les carnets locaux et leurs clés.
+Envoyer les modifications à conserver au préalable.
 
 ### Synchronisation manuelle
 

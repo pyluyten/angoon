@@ -9,11 +9,15 @@ import 'hosting.dart';
 class ClonePage extends StatefulWidget {
   final GitEngine engine;
   final bool laboratory;
+  final bool existing;
+  final String? bookName;
   final String? demoUrl;
   const ClonePage(
     this.engine, {
     super.key,
     this.laboratory = false,
+    this.existing = false,
+    this.bookName,
     this.demoUrl,
   });
   @override
@@ -35,7 +39,7 @@ class _ClonePageState extends State<ClonePage> {
     super.initState();
     if (widget.demoUrl != null) {
       address.text = widget.demoUrl!;
-    } else if (widget.laboratory) {
+    } else {
       hosting = Hosting.github;
     }
     loadKey();
@@ -150,12 +154,28 @@ class _ClonePageState extends State<ClonePage> {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Cloner un dépôt')),
+        appBar: AppBar(
+          title: Text(widget.existing ? 'Assistant Git' : 'Cloner un dépôt'),
+        ),
         body: SafeArea(
           child: ListView(
             padding: EdgeInsets.symmetric(horizontal: margin, vertical: 20),
             children: [
-              if (widget.laboratory && !demo) ...[
+              if (widget.bookName != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Text(
+                    widget.bookName!,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              if (widget.existing) ...[
+                const Text(
+                  'Ce dépôt est déjà cloné. Tu peux copier la clé publique ou ouvrir les réglages du projet. Le dépôt actuel reste en place.',
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (!demo) ...[
                 SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(value: 'github', label: Text('GitHub')),
@@ -183,7 +203,7 @@ class _ClonePageState extends State<ClonePage> {
               Text(
                 demo
                     ? 'Essai local sur cet ordinateur. La clé de session sera autorisée automatiquement et le carnet supprimé à la fermeture du laboratoire.'
-                    : 'Ajoute cette clé publique au dépôt chez ton hébergeur. Un accès en lecture suffit.',
+                    : 'Ajoute cette clé publique au dépôt chez ton hébergeur. La lecture suffit pour cloner. Pour envoyer des modifications, autorise aussi l’écriture.',
               ),
               const SizedBox(height: 12),
               if (!loaded && !busy)
@@ -225,12 +245,22 @@ class _ClonePageState extends State<ClonePage> {
                         },
                 ),
               ],
-              const SizedBox(height: 28),
-              Text('2. Choisir le dépôt', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 16),
+              if (!widget.existing || hosting != null) ...[
+                const SizedBox(height: 28),
+                Text(
+                  widget.existing
+                      ? '2. Réglages du dépôt'
+                      : '2. Choisir le dépôt',
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 16),
+              ],
               if (hosting != null) ...[
                 TextField(
                   controller: project,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  keyboardType: TextInputType.url,
                   onChanged: (_) => setState(() {
                     error = null;
                   }),
@@ -240,6 +270,9 @@ class _ClonePageState extends State<ClonePage> {
                         ? 'Propriétaire / dépôt'
                         : 'Groupe ou compte / projet',
                     hintText: 'alice/mes-notes',
+                    helperText:
+                        'Ou colle le lien du dépôt sur ${hosting!.host}',
+                    helperMaxLines: 2,
                     errorText: target == null && project.text.isNotEmpty
                         ? 'Format attendu : alice/mes-notes'
                         : null,
@@ -260,11 +293,14 @@ class _ClonePageState extends State<ClonePage> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    TextButton.icon(
-                      onPressed: busy ? null : () => browse(hosting!.createUrl),
-                      icon: const Icon(Icons.open_in_new, size: 16),
-                      label: const Text('Créer sur le site'),
-                    ),
+                    if (!widget.existing)
+                      TextButton.icon(
+                        onPressed: busy
+                            ? null
+                            : () => browse(hosting!.createUrl),
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: const Text('Créer sur le site'),
+                      ),
                     TextButton.icon(
                       onPressed: busy || target == null
                           ? null
@@ -275,10 +311,11 @@ class _ClonePageState extends State<ClonePage> {
                   ],
                 ),
                 Text(
-                  'Sur ${hosting!.label}, ouvre Deploy keys, colle la clé publique et valide. Pour un nouveau dépôt, ajoute un premier fichier Markdown.',
+                  'Sur ${hosting!.label}, ouvre Deploy keys, colle la clé publique et valide.'
+                  '${widget.existing ? '' : ' Pour un nouveau dépôt, ajoute un premier fichier Markdown.'}',
                   style: theme.textTheme.bodySmall,
                 ),
-              ] else
+              ] else if (!widget.existing)
                 TextField(
                   controller: address,
                   readOnly: demo,
@@ -291,35 +328,37 @@ class _ClonePageState extends State<ClonePage> {
                     border: OutlineInputBorder(),
                   ),
                 ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: branch,
-                enabled: !busy,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: const InputDecoration(
-                  labelText: 'Branche (facultatif)',
-                  hintText: 'Branche par défaut',
-                  border: OutlineInputBorder(),
+              if (!widget.existing) ...[
+                const SizedBox(height: 16),
+                TextField(
+                  controller: branch,
+                  enabled: !busy,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Branche (facultatif)',
+                    hintText: 'Branche par défaut',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                widget.laboratory
-                    ? 'Les modifications restent dans le profil Linux. Aucune synchronisation automatique.'
-                    : 'Les notes seront stockées sur cet appareil dans l’espace privé d’Angoon. Aucune synchronisation automatique.',
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed:
-                    busy ||
-                        publicKey == null ||
-                        (hosting != null && target == null)
-                    ? null
-                    : clone,
-                icon: const Icon(Icons.download),
-                label: const Text('Cloner'),
-              ),
+                const SizedBox(height: 16),
+                Text(
+                  widget.laboratory
+                      ? 'Les modifications restent dans le profil Linux. Aucune synchronisation automatique.'
+                      : 'Les notes seront stockées sur cet appareil dans l’espace privé d’Angoon. Aucune synchronisation automatique.',
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed:
+                      busy ||
+                          publicKey == null ||
+                          (hosting != null && target == null)
+                      ? null
+                      : clone,
+                  icon: const Icon(Icons.download),
+                  label: const Text('Cloner'),
+                ),
+              ],
               if (progress != null) ...[
                 const LinearProgressIndicator(),
                 Text(progress!),
