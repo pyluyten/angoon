@@ -57,19 +57,23 @@ pub(crate) fn status(repo: &Repository) -> Result<SyncStatus> {
             "+"
         } else if flags == Status::WT_MODIFIED {
             "M"
-        } else if flags == Status::WT_DELETED {
+        } else if flags == Status::WT_DELETED
+            || flags == Status::INDEX_DELETED
+            || flags == (Status::WT_DELETED | Status::INDEX_DELETED)
+        {
             "D"
         } else {
             "!"
         };
         let regular = if kind == "D" {
-            // Validate the tracked file, including its type, before staging removal.
-            entry.index_to_workdir().is_some_and(|delta| {
-                matches!(
-                    delta.old_file().mode(),
-                    git2::FileMode::Blob | git2::FileMode::BlobExecutable
-                )
-            })
+            let tracked = entry
+                .index_to_workdir()
+                .map(|delta| delta.old_file().mode())
+                .or_else(|| entry.head_to_index().map(|delta| delta.old_file().mode()));
+            matches!(
+                tracked,
+                Some(git2::FileMode::Blob | git2::FileMode::BlobExecutable)
+            )
         } else {
             repo.workdir()
                 .unwrap()
@@ -120,7 +124,9 @@ pub(crate) fn run(
         for change in expected {
             let path = Path::new(&change[2..]);
             if change.starts_with("D ") {
-                index.remove_path(path)?;
+                if index.get_path(path, 0).is_some() {
+                    index.remove_path(path)?;
+                }
             } else {
                 index.add_path(path)?;
             }
@@ -209,4 +215,90 @@ pub(crate) fn run(
         _ => anyhow::bail!("Branches have diverged. Manual merge required."),
     }
     status(&repo)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use git2::Signature;
+
+    fn repository() -> (tempfile::TempDir, Repository) {
+        let root = tempfile::tempdir().unwrap();
+        let notes = root.path().join("notes");
+        fs::create_dir(&notes).unwrap();
+        let repo = Repository::init(notes).unwrap();
+        fs::write(root.path().join("notes/mail.md"), "# Mail").unwrap();
+        let mut index = repo.index().unwrap();
+        index.add_path(Path::new("mail.md")).unwrap();
+        let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
+        let signature = Signature::now("Test", "test@example.org").unwrap();
+        repo.commit(Some("HEAD"), &signature, &signature, "Add note", &tree, &[])
+            .unwrap();
+        drop(tree);
+        (root, repo)
+    }
+
+    #[test]
+    fn reports_and_commits_a_deleted_note() {
+        let (root, repo) = repository();
+        fs::remove_file(root.path().join("notes/mail.md")).unwrap();
+
+        let inspected = run(root.path(), SyncAction::Inspect, &[], "", &[]).unwrap();
+        assert_eq!(inspected.changes, ["D mail.md"]);
+        assert!(!inspected.blocked);
+
+        let committed = run(
+            root.path(),
+            SyncAction::Commit,
+            &[],
+            "Delete note",
+            &inspected.changes,
+        )
+        .unwrap();
+        assert!(committed.changes.is_empty());
+        assert!(repo
+            .head()
+            .unwrap()
+            .peel_to_tree()
+            .unwrap()
+            .get_path(Path::new("mail.md"))
+            .is_err());
+    }
+
+    #[test]
+    fn commits_a_deletion_already_staged_in_the_index() {
+        let (root, _) = repository();
+        fs::remove_file(root.path().join("notes/mail.md")).unwrap();
+        let repo = Repository::open(root.path().join("notes")).unwrap();
+        let mut index = repo.index().unwrap();
+        index.remove_path(Path::new("mail.md")).unwrap();
+        index.write().unwrap();
+
+        let inspected = run(root.path(), SyncAction::Inspect, &[], "", &[]).unwrap();
+        assert_eq!(inspected.changes, ["D mail.md"]);
+        assert!(!inspected.blocked);
+
+        let committed = run(
+            root.path(),
+            SyncAction::Commit,
+            &[],
+            "Delete note",
+            &inspected.changes,
+        )
+        .unwrap();
+        assert!(committed.changes.is_empty());
+    }
+
+    #[test]
+    fn blocks_an_index_deletion_when_the_working_file_still_exists() {
+        let (root, _) = repository();
+        let repo = Repository::open(root.path().join("notes")).unwrap();
+        let mut index = repo.index().unwrap();
+        index.remove_path(Path::new("mail.md")).unwrap();
+        index.write().unwrap();
+
+        let inspected = run(root.path(), SyncAction::Inspect, &[], "", &[]).unwrap();
+        assert_eq!(inspected.changes, ["! mail.md"]);
+        assert!(inspected.blocked);
+    }
 }
