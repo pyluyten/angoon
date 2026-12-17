@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Angoon
+Comment=Edit Markdown notes and sync with Git
+Exec=angoon
+Icon=io.github.pyluyten.Angoon
+Categories=Office;
+Keywords=Notes;Markdown;Git;
+Terminal=false

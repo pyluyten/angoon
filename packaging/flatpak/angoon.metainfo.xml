@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.pyluyten.Angoon</id>
+  <name>Angoon</name>
+  <summary>Edit Markdown notes and sync with Git</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-only</project_license>
+  <developer id="io.github.pyluyten">
+    <name>Pierre-Yves Luyten</name>
+  </developer>
+  <description>
+    <p>Organize Markdown notes in notebooks backed by Git repositories.
+    Search by title, text or tag, follow links between notes and edit offline.</p>
+    <p>Sync over SSH when you are ready and review conflicting changes before applying them.</p>
+  </description>
+  <url type="homepage">https://github.com/pyluyten/angoon</url>
+  <launchable type="desktop-id">io.github.pyluyten.Angoon.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+</component>

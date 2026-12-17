@@ -6,6 +6,7 @@ ARCH_PACKAGES := base-devel git openssh $(RUST_PACKAGE) perl clang cmake ninja p
 .PHONY: apk install-launcher help arch-deps doctor deps build run demo analyze test test-ssh test-keyring check
 
 help:
+	@echo "make flatpak, flatpak-install, flatpak-run   Package, install or launch Angoon"
 	@echo "make arch-deps   Install Arch packages with pacman (Flutter SDK separate)"
 	@echo "make doctor      Check tools and Flutter"
 	@echo "make build       Build Angoon for Linux in debug mode"
@@ -58,3 +59,10 @@ test-keyring: deps
 
 .NOTPARALLEL:
 check: analyze test test-ssh test-keyring
+
+.PHONY: flatpak flatpak-install flatpak-run
+flatpak flatpak-install:
+	$(LAB) bash packaging/flatpak/build.sh $@
+
+flatpak-run:
+	flatpak run --user io.github.pyluyten.Angoon

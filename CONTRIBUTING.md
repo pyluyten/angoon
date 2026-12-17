@@ -2,7 +2,7 @@
 
 dart flutter git2 
 
-## Arch Linux
+## Linux
 
 
 ```sh
@@ -22,13 +22,11 @@ make demo
 
 `make run` for the persistent profile.
 
-## NixOS
+There are `make flatpak` , `make flatpak-install`, `make flatpak-run` commands.
 
-```sh
-./tool/lab demo
-./tool/lab
-./tool/lab bash
-```
+## windows
+
+To do.
 
 
 
@@ -81,6 +79,7 @@ Replace `0.1.0` with the public version, without the build number.
 | --- | --- |
 | `angoon-0.1.0-android.apk` | Run `make apk` on NixOS and rename `build/app/outputs/flutter-apk/app-release.apk`. See the signing warning above. |
 | `angoon-0.1.0-windows-x64.zip` | Run `flutter build windows --release` on Windows. Zip the entire `build/windows/x64/runner/Release/` directory, including `angoon.exe`, all DLLs and `data/`. |
+| `angoon-0.1.0-linux-x64.flatpak` | Run `make flatpak` on x86_64 Linux. See [Flatpak instructions](packaging/flatpak/README.md) for prerequisites and testing. |
 | `angoon-0.1.0-linux-x64.tar.gz` | Run `./tool/lab flutter build linux --release` on x86_64 Linux. Archive the entire `build/linux/x64/release/bundle/` directory, preserving executable permissions. |
 | `SHA256SUMS` | Generate from the final, renamed packages as shown below. |
 

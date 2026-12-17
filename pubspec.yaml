@@ -1,7 +1,7 @@
 name: angoon
 description: "Markdown notebook for Android and Linux."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
-version: 0.1.0+2
+version: 0.2.0
 environment:
   sdk: ^3.14.0
 dependencies:
