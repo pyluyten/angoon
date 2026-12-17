@@ -26,16 +26,16 @@ class NoteToolbar extends StatelessWidget {
     super.key,
     required this.search,
     required this.onChanged,
-    required this.order,
-    required this.onOrder,
+    required this.preferences,
+    required this.changed,
     this.sync,
     this.focus,
     this.onSubmit,
   });
   final TextEditingController search;
   final ValueChanged<String> onChanged;
-  final NoteOrder order;
-  final ValueChanged<NoteOrder> onOrder;
+  final ListPreferences preferences;
+  final VoidCallback changed;
   final VoidCallback? sync;
   final FocusNode? focus;
   final ValueChanged<String>? onSubmit;
@@ -52,29 +52,31 @@ class NoteToolbar extends StatelessWidget {
             icon: const Icon(Icons.menu),
           ),
           Expanded(
-            child: TextField(
-              controller: search,
-              focusNode: focus,
-              onChanged: onChanged,
-              onSubmitted: onSubmit,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: colors.surfaceContainerHigh,
-                contentPadding: const EdgeInsets.symmetric(
-                  vertical: 13,
-                  horizontal: 14,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(26),
-                  borderSide: BorderSide.none,
-                ),
-                hintText: 'Search',
-                hintMaxLines: 1,
-                suffixIcon: search.text.isEmpty
-                    ? null
-                    : IconButton(
+            child: Material(
+              color: colors.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(28),
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: search,
+                        focusNode: focus,
+                        onChanged: onChanged,
+                        onSubmitted: onSubmit,
+                        textInputAction: TextInputAction.search,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.fromLTRB(16, 14, 0, 14),
+                          border: InputBorder.none,
+                          hintText: 'Search',
+                          hintMaxLines: 1,
+                        ),
+                      ),
+                    ),
+                    if (search.text.isNotEmpty)
+                      IconButton(
                         tooltip: 'Clear',
                         icon: const Icon(Icons.close),
                         onPressed: () {
@@ -82,22 +84,39 @@ class NoteToolbar extends StatelessWidget {
                           onChanged('');
                         },
                       ),
+                    IconButton(
+                      tooltip: preferences.grid ? 'List view' : 'Grid view',
+                      icon: Icon(
+                        preferences.grid
+                            ? Icons.view_list_outlined
+                            : Icons.grid_view_outlined,
+                      ),
+                      onPressed: () {
+                        preferences.grid = !preferences.grid;
+                        changed();
+                      },
+                    ),
+                    PopupMenuButton<NoteOrder>(
+                      tooltip: 'Sort notes',
+                      icon: const Icon(Icons.swap_vert),
+                      initialValue: preferences.order,
+                      onSelected: (order) {
+                        preferences.order = order;
+                        changed();
+                      },
+                      itemBuilder: (_) => [
+                        for (final o in NoteOrder.values)
+                          CheckedPopupMenuItem(
+                            value: o,
+                            checked: preferences.order == o,
+                            child: Text(o.label),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          PopupMenuButton<NoteOrder>(
-            tooltip: 'Sort notes',
-            icon: const Icon(Icons.sort),
-            initialValue: order,
-            onSelected: onOrder,
-            itemBuilder: (_) => [
-              for (final o in NoteOrder.values)
-                CheckedPopupMenuItem(
-                  value: o,
-                  checked: order == o,
-                  child: Text(o.label),
-                ),
-            ],
           ),
           if (sync != null)
             TextButton(onPressed: sync, child: const Text('Sync')),
@@ -119,6 +138,8 @@ class MainMenu extends StatelessWidget {
     this.assist,
     this.remove,
     this.open,
+    this.preview,
+    this.refresh,
   });
   final Map<String, VoidCallback> books;
   final String active;
@@ -126,7 +147,7 @@ class MainMenu extends StatelessWidget {
   final VoidCallback changed;
   final Iterable<String> repositories;
   final ValueChanged<String>? assist, remove;
-  final VoidCallback? clone, open;
+  final VoidCallback? clone, open, preview, refresh;
 
   @override
   Widget build(BuildContext context) {
@@ -220,6 +241,18 @@ class MainMenu extends StatelessWidget {
                 title: const Text('Open folder'),
                 onTap: () => choose(open!),
               ),
+            if (refresh != null)
+              ListTile(
+                leading: const Icon(Icons.refresh),
+                title: const Text('Refresh (F5)'),
+                onTap: () => choose(refresh!),
+              ),
+            if (preview != null)
+              ListTile(
+                leading: const Icon(Icons.phone_android_outlined),
+                title: const Text('Mobile preview'),
+                onTap: () => choose(preview!),
+              ),
             const Divider(height: 36),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
@@ -295,6 +328,15 @@ class MainMenu extends StatelessWidget {
                                 return;
                               }
                               update(() => preferences.accent = accent);
+                              changed();
+                            },
+                          ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Remember last view'),
+                            value: preferences.rememberView,
+                            onChanged: (value) {
+                              update(() => preferences.rememberView = value);
                               changed();
                             },
                           ),

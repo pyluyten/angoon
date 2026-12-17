@@ -48,6 +48,8 @@ class ListPreferences {
 
   NoteOrder order = NoteOrder.ascending;
   bool excerpts = true;
+  bool grid = false;
+  bool rememberView = true;
   File? _file;
   Future<void> _pending = Future.value();
 
@@ -60,6 +62,8 @@ class ListPreferences {
               .where((o) => o.name == lines.firstOrNull)
               .firstOrNull ??
           NoteOrder.ascending;
+      rememberView = lines.elementAtOrNull(4) != 'false';
+      grid = rememberView && lines.elementAtOrNull(5) == 'grid';
       excerpts = lines.elementAtOrNull(1) != 'false';
       themeMode =
           ThemeMode.values
@@ -82,7 +86,8 @@ class ListPreferences {
     final file = _file;
     if (file == null) return Future.value();
     final data =
-        '${order.name}\n$excerpts\n${themeMode.name}\n${accent.name}\n';
+        '${order.name}\n$excerpts\n${themeMode.name}\n${accent.name}\n'
+        '$rememberView\n${rememberView && grid ? 'grid' : 'list'}\n';
     final write = _pending.then((_) async {
       await file.parent.create(recursive: true);
       await file.writeAsString(data, flush: true);

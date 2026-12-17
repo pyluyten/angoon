@@ -11,6 +11,7 @@ import 'repository_actions.dart';
 import 'linux_engine.dart';
 import 'mobile_preview.dart';
 import 'note_store.dart';
+import 'note_grid.dart';
 import 'note_selection.dart';
 import 'list_preferences.dart';
 import 'main_menu.dart';
@@ -47,6 +48,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
 
   final search = TextEditingController();
   final focus = FocusNode();
+  final shortcuts = FocusNode();
   final scroll = ScrollController();
   _Source source = _Source.samples;
   late final books = Repositories(engine);
@@ -82,6 +84,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
   @override
   void dispose() {
     focus.dispose();
+    shortcuts.dispose();
     search.dispose();
     scroll.dispose();
     if (widget.engine == null) engine.dispose();
@@ -202,23 +205,23 @@ class _DesktopNotebookState extends State<DesktopNotebook>
   }
 
   void select(Note note) {
-    focus.unfocus();
+    shortcuts.requestFocus();
     setState(() {
       selected = note.filename;
+      sourceView = false;
       reading = true;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 800;
     final results = search.text.trim().isEmpty
         ? notes
         : notes.where((n) => n.matches(search.text)).toList();
     final note =
         results.where((n) => n.filename == selected).firstOrNull ??
         results.firstOrNull;
-    final showList = selecting || wide || !reading || note == null;
+    final showList = selecting || !reading || note == null;
     return CallbackShortcuts(
       bindings: selecting
           ? {const SingleActivator(LogicalKeyboardKey.escape): cancelSelection}
@@ -240,7 +243,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                   openFolder,
               const SingleActivator(LogicalKeyboardKey.f5): () => load(),
               const SingleActivator(LogicalKeyboardKey.escape): () {
-                if (!wide && reading) {
+                if (reading) {
                   setState(() => reading = false);
                   return;
                 }
@@ -250,6 +253,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
               },
             },
       child: Focus(
+        focusNode: shortcuts,
         autofocus: true,
         child: Scaffold(
           drawer: selecting || !showList || loading
@@ -291,34 +295,55 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                       ? null
                       : openClone,
                   open: openFolder,
+                  refresh: () => load(),
+                  preview: error == null ? preview : null,
                 ),
-          body: Row(
-            children: [
-              if (showList)
-                SizedBox(
-                  width: wide
-                      ? (MediaQuery.sizeOf(context).width * .31).clamp(308, 384)
-                      : MediaQuery.sizeOf(context).width,
-                  child: sidebar(context, results, note, wide),
-                ),
-              if (wide) const VerticalDivider(width: 1),
-              if (wide || !showList)
-                Expanded(child: reader(context, note, wide)),
-            ],
+          floatingActionButton:
+              showList && !loading && !selecting && store != null
+              ? FloatingActionButton(
+                  heroTag: null,
+                  tooltip: 'New note',
+                  shape: const CircleBorder(),
+                  onPressed: () => edit(),
+                  child: const Icon(Icons.add),
+                )
+              : null,
+          body: SafeArea(
+            child: IndexedStack(
+              index: showList ? 0 : 1,
+              children: [
+                overview(context, results, note),
+                if (!showList) reader(context, note),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget sidebar(
-    BuildContext context,
-    List<Note> results,
-    Note? active,
-    bool wide,
-  ) {
-    final colors = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
+  Future<void> preview() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => MobilePreview(
+        notes,
+        store: store,
+        settings: preferences,
+        onSync: source == _Source.clone
+            ? () => showSync(context, books.current)
+            : null,
+        cloned: source == _Source.clone,
+      ),
+    );
+    if (!mounted) return;
+    if (store != null) {
+      await load();
+    } else {
+      setState(() => notes.sort(preferences.order.compare));
+    }
+  }
+
+  Widget overview(BuildContext context, List<Note> results, Note? active) {
     final label = switch (source) {
       _Source.samples => bookLabel(localBook),
       _Source.clone => bookLabel(books.active ?? legacyBook),
@@ -326,216 +351,60 @@ class _DesktopNotebookState extends State<DesktopNotebook>
         folder!.uri.pathSegments.where((p) => p.isNotEmpty).lastOrNull ??
             'Folder',
     };
-    return ColoredBox(
-      color: colors.surfaceContainerLow,
-      child: Column(
-        children: [
-          if (selecting)
-            selectionBar(store!, source == _Source.clone, () {
-              reading = false;
-              load();
-            })
-          else
-            NoteToolbar(
-              search: search,
-              focus: focus,
-              onChanged: filter,
-              onSubmit: (_) {
-                if (active != null) select(active);
-              },
-              order: preferences.order,
-              onOrder: (order) {
-                preferences.order = order;
-                changed();
-              },
-              sync: source == _Source.clone && !loading
-                  ? () async {
-                      await showSync(context, books.current);
-                      if (mounted) await load();
-                    }
-                  : null,
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 21, 20, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleSmall?.copyWith(color: colors.primary),
-                  ),
-                ),
-                Text(
-                  '${results.length} note${results.length == 1 ? '' : 's'}',
-                  style: text.labelMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+    return Column(
+      children: [
+        if (selecting)
+          selectionBar(store!, source == _Source.clone, () {
+            reading = false;
+            load();
+          })
+        else
+          NoteToolbar(
+            search: search,
+            focus: focus,
+            onChanged: filter,
+            onSubmit: (_) {
+              if (active != null) select(active);
+            },
+            preferences: preferences,
+            changed: changed,
+            sync: source == _Source.clone && !loading
+                ? () async {
+                    await showSync(context, books.current);
+                    if (mounted) await load();
+                  }
+                : null,
           ),
-          Expanded(
-            child: loading
-                ? const Center(child: CircularProgressIndicator())
-                : results.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: SingleChildScrollView(
-                        child: Text(
-                          error ??
-                              (notes.isEmpty
-                                  ? 'No Markdown files'
-                                  : 'No notes found'),
-                        ),
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: scroll,
-                    itemCount: results.length,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    itemBuilder: (_, i) {
-                      final note = results[i];
-                      final current = selecting
-                          ? marked(note)
-                          : wide && active == note;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Material(
-                          color: current
-                              ? colors.secondaryContainer
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(14),
-                          clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                            onLongPress: store == null
-                                ? null
-                                : () => toggleNote(note),
-                            onTap: () =>
-                                selecting ? toggleNote(note) : select(note),
-                            trailing: selecting
-                                ? Icon(
-                                    marked(note)
-                                        ? Icons.check_circle
-                                        : Icons.radio_button_unchecked,
-                                  )
-                                : null,
-                            selected: current,
-                            selectedColor: colors.onSecondaryContainer,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 5,
-                            ),
-                            title: Text(
-                              note.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            subtitle: !preferences.excerpts
-                                ? null
-                                : Text(
-                                    note.body
-                                        .replaceAll(RegExp(r'[*#\x60_]+'), '')
-                                        .replaceAll(RegExp(r'\s+'), ' '),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: text.bodyMedium?.copyWith(
-                                      color: colors.onSurfaceVariant,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-          const Divider(height: 1),
-          if (!selecting)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Mobile preview',
-                    icon: const Icon(Icons.phone_android_outlined),
-                    onPressed: loading || error != null
-                        ? null
-                        : () =>
-                              showDialog<void>(
-                                context: context,
-                                builder: (_) => MobilePreview(
-                                  notes,
-                                  store: store,
-                                  settings: preferences,
-                                  onSync: source == _Source.clone
-                                      ? () => showSync(context, books.current)
-                                      : null,
-                                  cloned: source == _Source.clone,
-                                ),
-                              ).then((_) {
-                                if (mounted && store != null) load();
-                              }),
-                  ),
-                  IconButton(
-                    tooltip: 'Open folder (Ctrl+O)',
-                    onPressed: loading ? null : openFolder,
-                    icon: const Icon(Icons.folder_open_outlined),
-                  ),
-                  IconButton(
-                    tooltip: 'Refresh (F5)',
-                    onPressed: loading ? null : () => load(),
-                    icon: const Icon(Icons.refresh),
-                  ),
-                  const Spacer(),
-                  if (store != null)
-                    FloatingActionButton.small(
-                      heroTag: null,
-                      tooltip: 'New note',
-                      shape: const CircleBorder(),
-                      onPressed: loading ? null : () => edit(),
-                      child: const Icon(Icons.add),
-                    ),
-                ],
-              ),
-            ),
-        ],
-      ),
+        Expanded(
+          child: loading
+              ? const Center(child: CircularProgressIndicator())
+              : NoteResults(
+                  controller: scroll,
+                  label: label,
+                  results: results,
+                  preferences: preferences,
+                  selecting: selecting,
+                  marked: marked,
+                  onTap: (note) => selecting ? toggleNote(note) : select(note),
+                  onLongPress: store == null ? null : toggleNote,
+                  emptyMessage:
+                      error ??
+                      (notes.isEmpty ? 'No Markdown files' : 'No notes found'),
+                ),
+        ),
+      ],
     );
   }
 
-  Widget reader(BuildContext context, Note? note, bool wide) {
+  Widget reader(BuildContext context, Note note) {
     final colors = Theme.of(context).colorScheme;
-    if (note == null) {
-      return Center(
-        child: Icon(
-          Icons.auto_stories_outlined,
-          size: 64,
-          color: colors.outlineVariant,
-        ),
-      );
-    }
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
-              if (!wide)
-                BackButton(onPressed: () => setState(() => reading = false))
-              else
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Icon(
-                    Icons.description_outlined,
-                    color: colors.primary,
-                    size: 20,
-                  ),
-                ),
+              BackButton(onPressed: () => setState(() => reading = false)),
               Expanded(
                 child: Tooltip(
                   message: note.filename,

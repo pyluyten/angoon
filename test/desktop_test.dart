@@ -147,7 +147,9 @@ void main() {
     expect(notes.single.body, 'Une ligne');
   });
 
-  testWidgets('Split view, search, source and compact layouts', (tester) async {
+  testWidgets('Full-width notes, search, source and compact layouts', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1160, 760);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -158,26 +160,45 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byType(ListTile), findsNWidgets(5));
+    expect(find.text('ideas.md'), findsNothing);
+    await tester.tap(find.text('Ideas for Angoon'));
+    await tester.pumpAndSettle();
     expect(find.text('ideas.md'), findsOneWidget);
     expect(find.byType(Table), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Grid view'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'honey');
     await tester.pumpAndSettle();
-    expect(find.text('lemonade.md'), findsOneWidget);
-    await tester.tap(find.byTooltip('Mobile preview'));
+    expect(find.text('Ginger lemonade'), findsOneWidget);
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mobile preview'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Dark theme'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Light theme'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'canal');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Walk along the canal'));
     await tester.pumpAndSettle();
     expect(find.text('canal.md'), findsOneWidget);
     await tester.tap(find.byTooltip('Close preview'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ginger lemonade'));
     await tester.pumpAndSettle();
     expect(find.text('lemonade.md'), findsOneWidget);
     await tester.tap(find.byTooltip('Show source'));
     await tester.pumpAndSettle();
     expect(find.byType(SelectableText), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Clear'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('List view'));
     await tester.pumpAndSettle();
     expect(find.byType(ListTile), findsNWidgets(5));
     tester.view.physicalSize = const Size(385, 700);

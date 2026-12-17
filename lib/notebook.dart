@@ -11,6 +11,7 @@ import 'repositories.dart';
 import 'repository_actions.dart';
 import 'git_engine.dart';
 import 'note_store.dart';
+import 'note_grid.dart';
 import 'note_selection.dart';
 import 'list_preferences.dart';
 import 'main_menu.dart';
@@ -122,6 +123,17 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
     }
   }
 
+  void openNote(Note note) {
+    if (selecting) return toggleNote(note);
+    FocusScope.of(context).unfocus();
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => Reader(note, store: store, onChange: refresh),
+      ),
+    );
+  }
+
   final search = TextEditingController();
 
   @override
@@ -132,8 +144,6 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     return FutureBuilder<List<Note>>(
       future: notes,
       builder: (context, snapshot) {
@@ -195,11 +205,8 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                   NoteToolbar(
                     search: search,
                     onChanged: (_) => setState(() {}),
-                    order: preferences.order,
-                    onOrder: (order) {
-                      preferences.order = order;
-                      changed();
-                    },
+                    preferences: preferences,
+                    changed: changed,
                     sync:
                         ready &&
                             cloned &&
@@ -227,97 +234,16 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                               .where((note) => note.matches(search.text))
                               .toList()
                             ..sort(preferences.order.compare);
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-                            child: Text(
-                              '${bookLabel(cloned ? books.active ?? legacyBook : localBook)}  ·  ${results.length} note${results.length == 1 ? '' : 's'}',
-                              style: text.labelLarge?.copyWith(
-                                color: colors.primary,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: results.isEmpty
-                                ? const Center(child: Text('No notes found'))
-                                : ListView.separated(
-                                    key: ValueKey(preferences.order),
-                                    padding: const EdgeInsets.only(bottom: 88),
-                                    keyboardDismissBehavior:
-                                        ScrollViewKeyboardDismissBehavior
-                                            .onDrag,
-                                    itemCount: results.length,
-                                    separatorBuilder: (_, _) => const Divider(
-                                      indent: 20,
-                                      endIndent: 20,
-                                      height: 1,
-                                    ),
-                                    itemBuilder: (context, i) {
-                                      final note = results[i];
-                                      return ListTile(
-                                        onLongPress: store == null
-                                            ? null
-                                            : () => toggleNote(note),
-                                        selected: marked(note),
-                                        selectedTileColor:
-                                            colors.secondaryContainer,
-                                        selectedColor:
-                                            colors.onSecondaryContainer,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: 20,
-                                              vertical: 6,
-                                            ),
-                                        title: Text(
-                                          note.title,
-                                          style: text.titleMedium?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                        subtitle: !preferences.excerpts
-                                            ? null
-                                            : Text(
-                                                note.body.replaceAll(
-                                                  RegExp(r'\s+'),
-                                                  ' ',
-                                                ),
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                        trailing: selecting
-                                            ? Icon(
-                                                marked(note)
-                                                    ? Icons.check_circle
-                                                    : Icons
-                                                          .radio_button_unchecked,
-                                              )
-                                            : Icon(
-                                                Icons.chevron_right,
-                                                color: colors.outline,
-                                              ),
-                                        onTap: selecting
-                                            ? () => toggleNote(note)
-                                            : () {
-                                                FocusScope.of(context)
-                                                    .unfocus();
-                                                Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute<void>(
-                                                    builder: (_) => Reader(
-                                                      note,
-                                                      store: store,
-                                                      onChange: refresh,
-                                                    ),
-                                                  ),
-                                                );
-                                              },
-                                      );
-                                    },
-                                  ),
-                          ),
-                        ],
+                      return NoteResults(
+                        label: bookLabel(
+                          cloned ? books.active ?? legacyBook : localBook,
+                        ),
+                        results: results,
+                        preferences: preferences,
+                        selecting: selecting,
+                        marked: marked,
+                        onTap: openNote,
+                        onLongPress: store == null ? null : toggleNote,
                       );
                     },
                   ),

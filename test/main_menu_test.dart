@@ -32,6 +32,7 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final settings = ListPreferences();
     await settings.load(dir.path);
+    settings.grid = true;
     settings.order = NoteOrder.recent;
     settings.excerpts = false;
     settings.themeMode = ThemeMode.dark;
@@ -39,15 +40,94 @@ void main() {
     await settings.save();
     final restored = ListPreferences();
     await restored.load(dir.path);
+    expect(restored.grid, isTrue);
+    expect(restored.rememberView, isTrue);
+    restored.rememberView = false;
+    await restored.save();
+    expect(restored.grid, isTrue);
+    await restored.load(dir.path);
+    expect(restored.grid, isFalse);
+    expect(restored.rememberView, isFalse);
     expect(restored.order, NoteOrder.recent);
     expect(restored.excerpts, isFalse);
     expect(restored.themeMode, ThemeMode.dark);
     expect(restored.accent, Accent.purple);
     await File('${dir.path}/list-settings').writeAsString('recent\nfalse\n');
     await restored.load(dir.path);
+    expect(restored.rememberView, isTrue);
+    expect(restored.grid, isFalse);
     expect(restored.themeMode, ThemeMode.system);
     expect(restored.accent, Accent.teal);
     expect(restored.excerpts, isFalse);
+  });
+
+  testWidgets('Cards flow into the shorter column and preserve search', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(360, 720);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+    final settings = ListPreferences();
+    await t.pumpWidget(
+      MaterialApp(
+        home: Notebook(
+          previewSettings: settings,
+          previewCloned: true,
+          previewSync: () async {},
+          previewNotes: [
+            Note.parse(
+              'a.md',
+              '# Alpha\n- [x] Done\n- [ ] Next\nOne\nTwo\nThree\nFour',
+            ),
+            Note.parse('b.md', '# Beta'),
+            Note.parse('c.md', '# Charlie'),
+          ],
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final bar = find
+        .ancestor(
+          of: find.byType(TextField),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Material && widget.borderRadius != null,
+          ),
+        )
+        .first;
+    final bounds = t.getRect(bar);
+    for (final action in ['Grid view', 'Sort notes']) {
+      expect(bounds.contains(t.getCenter(find.byTooltip(action))), isTrue);
+    }
+    expect(bounds.contains(t.getCenter(find.text('Sync'))), isFalse);
+    await t.tap(find.byTooltip('Grid view'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('☑ Done\n☐ Next'), findsOneWidget);
+    final a = t.getTopLeft(find.text('Alpha'));
+    final b = t.getTopLeft(find.text('Beta'));
+    final c = t.getTopLeft(find.text('Charlie'));
+    expect(a.dx, lessThan(b.dx));
+    expect(a.dy, b.dy);
+    expect(c.dx, b.dx);
+    expect(c.dy, greaterThan(b.dy));
+    await t.tap(find.text('Charlie'));
+    await t.pumpAndSettle();
+    expect(find.text('c.md'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Beta');
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('List view'));
+    await t.pumpAndSettle();
+    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.text('Alpha'), findsNothing);
+    await t.tap(find.byTooltip('Menu'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Settings'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remember last view'));
+    await t.pumpAndSettle();
+    expect(settings.rememberView, isFalse);
   });
 
   testWidgets('Theme follows settings and system changes', (tester) async {

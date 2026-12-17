@@ -112,6 +112,8 @@ void main() {
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.byTooltip('Delete selected notes'), findsNothing);
+    await t.tap(find.byTooltip('Grid view'));
+    await t.pumpAndSettle();
     await t.longPress(find.text('Idées A'));
     await t.pumpAndSettle();
     await t.tap(find.text('Idées B'));
