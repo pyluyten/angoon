@@ -11,17 +11,90 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'note_store.dart';
 import 'notes.dart';
+import 'wiki_links.dart';
+
+mixin WikiNavigation<T extends StatefulWidget> on State<T> {
+  final history = <String>[];
+  bool _opening = false;
+
+  void rememberSource(Note source) {
+    if (history.length >= 100) history.removeAt(0);
+    history.add(source.filename);
+  }
+
+  Future<void> followWikiLink(
+    String target,
+    Note source,
+    Iterable<Note> notebook,
+    NoteStore? store,
+    void Function(Note note, bool created) open,
+  ) async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      final match = resolveWikiLink(notebook, target);
+      if (match?.filename == source.filename) return;
+      if (match == null && store == null) {
+        throw const FormatException(
+          'This notebook is read only. Cannot create a note.',
+        );
+      }
+      final destination = match ?? await store!.create(target);
+      if (!mounted) return;
+      open(destination, match == null);
+    } on Exception catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e is FormatException ? e.message : 'Could not open this note.',
+          ),
+        ),
+      );
+    } finally {
+      _opening = false;
+    }
+  }
+}
 
 class Reader extends StatefulWidget {
   final Note note;
   final NoteStore? store;
   final VoidCallback? onChange;
-  const Reader(this.note, {super.key, this.store, this.onChange});
+  final List<Note> notes;
+  const Reader(
+    this.note, {
+    super.key,
+    this.store,
+    this.onChange,
+    this.notes = const [],
+  });
   @override
   State<Reader> createState() => _ReaderState();
 }
 
-class _ReaderState extends State<Reader> {
+class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
+  late final notebook = {
+    for (final item in widget.notes) item.filename: item,
+    widget.note.filename: widget.note,
+  };
+
+  void back() => setState(() => note = notebook[history.removeLast()]!);
+
+  void follow(String target) {
+    final source = note;
+    followWikiLink(target, source, notebook.values, widget.store, (
+      destination,
+      created,
+    ) {
+      notebook[destination.filename] = destination;
+      if (created) widget.onChange?.call();
+      if (note != source) return;
+      rememberSource(source);
+      setState(() => note = destination);
+    });
+  }
+
   late Note note = widget.note;
   bool get tapToEdit =>
       widget.store != null &&
@@ -31,7 +104,10 @@ class _ReaderState extends State<Reader> {
     final result = await editNote(context, widget.store!, note);
     if (!mounted) return;
     widget.onChange?.call();
-    if (result != null) setState(() => note = result);
+    if (result != null) {
+      notebook[result.filename] = result;
+      setState(() => note = result);
+    }
   }
 
   Future<void> share(bool file) async {
@@ -49,36 +125,51 @@ class _ReaderState extends State<Reader> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(note.filename),
-      actions: [
-        if (Platform.isAndroid)
-          PopupMenuButton<bool>(
-            tooltip: 'Share a copy',
-            icon: const Icon(Icons.share_outlined),
-            onSelected: share,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: false, child: Text('Share text')),
-              PopupMenuItem(value: true, child: Text('Share .md file')),
-            ],
-          ),
-        if (widget.store != null && !tapToEdit)
-          IconButton(
-            tooltip: 'Edit',
-            onPressed: edit,
-            icon: const Icon(Icons.edit_outlined),
-          ),
-      ],
+  Widget build(BuildContext context) => PopScope(
+    canPop: history.isEmpty,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped && history.isNotEmpty) back();
+    },
+    child: Scaffold(
+      appBar: AppBar(
+        leading: history.isEmpty ? null : BackButton(onPressed: back),
+        title: Text(note.filename),
+        actions: [
+          if (Platform.isAndroid)
+            PopupMenuButton<bool>(
+              tooltip: 'Share a copy',
+              icon: const Icon(Icons.share_outlined),
+              onSelected: share,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: false, child: Text('Share text')),
+                PopupMenuItem(value: true, child: Text('Share .md file')),
+              ],
+            ),
+          if (widget.store != null && !tapToEdit)
+            IconButton(
+              tooltip: 'Edit',
+              onPressed: edit,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+        ],
+      ),
+      body: SafeArea(
+        child: NoteContent(
+          note,
+          key: ValueKey(note.filename),
+          onWiki: follow,
+          onEdit: tapToEdit ? edit : null,
+        ),
+      ),
     ),
-    body: SafeArea(child: NoteContent(note, onEdit: tapToEdit ? edit : null)),
   );
 }
 
 class NoteContent extends StatelessWidget {
   final Note note;
   final VoidCallback? onEdit;
-  const NoteContent(this.note, {super.key, this.onEdit});
+  final ValueChanged<String> onWiki;
+  const NoteContent(this.note, {super.key, this.onEdit, required this.onWiki});
 
   Widget selectable(Widget content) => SelectionArea(
     child: onEdit == null
@@ -93,7 +184,15 @@ class NoteContent extends StatelessWidget {
           ),
   );
 
-  Future<void> openLink(BuildContext context, String? href) async {
+  Future<void> openLink(
+    BuildContext context,
+    String label,
+    String? href,
+  ) async {
+    if (href == WikiSyntax.hrefFor(label)) {
+      onWiki(label);
+      return;
+    }
     final uri = Uri.tryParse(href ?? '');
     if (uri != null &&
         {'http', 'https'}.contains(uri.scheme) &&
@@ -101,7 +200,7 @@ class NoteContent extends StatelessWidget {
       try {
         if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
       } on PlatformException {
-        // Aucun navigateur disponible.
+        // No browser available.
       }
     }
     if (context.mounted) {
@@ -132,8 +231,9 @@ class NoteContent extends StatelessWidget {
             child: selectable(
               MarkdownBody(
                 data: '# ${note.title}\n\n${note.body}',
+                inlineSyntaxes: [WikiSyntax()],
                 extensionSet: md.ExtensionSet.gitHubFlavored,
-                onTapLink: (_, href, _) => openLink(context, href),
+                onTapLink: (label, href, _) => openLink(context, label, href),
                 imageBuilder: (_, title, alt) => Text(alt ?? title ?? 'Image'),
                 checkboxBuilder: (checked) => Icon(
                   checked ? Icons.check_box : Icons.check_box_outline_blank,

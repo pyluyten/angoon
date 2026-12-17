@@ -123,13 +123,14 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
     }
   }
 
-  void openNote(Note note) {
+  void openNote(Note note, List<Note> notebook) {
     if (selecting) return toggleNote(note);
     FocusScope.of(context).unfocus();
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => Reader(note, store: store, onChange: refresh),
+        builder: (_) =>
+            Reader(note, notes: notebook, store: store, onChange: refresh),
       ),
     );
   }
@@ -242,7 +243,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                         preferences: preferences,
                         selecting: selecting,
                         marked: marked,
-                        onTap: openNote,
+                        onTap: (note) => openNote(note, snapshot.requireData),
                         onLongPress: store == null ? null : toggleNote,
                       );
                     },

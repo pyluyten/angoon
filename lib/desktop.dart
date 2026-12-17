@@ -36,7 +36,7 @@ class DesktopNotebook extends StatefulWidget {
 }
 
 class _DesktopNotebookState extends State<DesktopNotebook>
-    with NoteSelection<DesktopNotebook> {
+    with NoteSelection<DesktopNotebook>, WikiNavigation<DesktopNotebook> {
   late final env = widget.environment ?? Platform.environment;
   late final engine = widget.engine ?? LinuxGitEngine.fromEnvironment(env);
   late final preferences = widget.settings ?? ListPreferences();
@@ -57,8 +57,9 @@ class _DesktopNotebookState extends State<DesktopNotebook>
     final result = await editNote(context, store!, note);
     if (!mounted) return;
     if (result != null) {
+      if (note == null) history.clear();
       selected = result.filename;
-      if (!result.matches(search.text)) search.clear();
+      if (note == null && !result.matches(search.text)) search.clear();
       reading = true;
     }
     await load();
@@ -112,6 +113,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
             : _Source.samples;
       }
       if (target != null) {
+        history.clear();
         source = target;
         search.clear();
         selected = switch (source) {
@@ -204,7 +206,36 @@ class _DesktopNotebookState extends State<DesktopNotebook>
     });
   }
 
-  void select(Note note) {
+  void follow(Note sourceNote, String target) {
+    if (loading) return;
+    final origin = store;
+    followWikiLink(target, sourceNote, notes, origin, (destination, created) {
+      // The user may have switched notebooks while the file was being created.
+      if (loading || store != origin) return;
+      if (created) {
+        setState(() {
+          notes = [...notes, destination]..sort(preferences.order.compare);
+        });
+      }
+      if (!reading || selected != sourceNote.filename) return;
+      rememberSource(sourceNote);
+      select(destination, linked: true);
+    });
+  }
+
+  void back() {
+    setState(() {
+      sourceView = false;
+      if (history.isEmpty) {
+        reading = false;
+      } else {
+        selected = history.removeLast();
+      }
+    });
+  }
+
+  void select(Note note, {bool linked = false}) {
+    if (!linked) history.clear();
     shortcuts.requestFocus();
     setState(() {
       selected = note.filename;
@@ -218,9 +249,9 @@ class _DesktopNotebookState extends State<DesktopNotebook>
     final results = search.text.trim().isEmpty
         ? notes
         : notes.where((n) => n.matches(search.text)).toList();
-    final note =
-        results.where((n) => n.filename == selected).firstOrNull ??
-        results.firstOrNull;
+    final note = reading
+        ? notes.where((n) => n.filename == selected).firstOrNull
+        : results.firstOrNull;
     final showList = selecting || !reading || note == null;
     return CallbackShortcuts(
       bindings: selecting
@@ -244,7 +275,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
               const SingleActivator(LogicalKeyboardKey.f5): () => load(),
               const SingleActivator(LogicalKeyboardKey.escape): () {
                 if (reading) {
-                  setState(() => reading = false);
+                  back();
                   return;
                 }
                 search.clear();
@@ -404,7 +435,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
-              BackButton(onPressed: () => setState(() => reading = false)),
+              BackButton(onPressed: back),
               Expanded(
                 child: Tooltip(
                   message: note.filename,
@@ -456,7 +487,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                       ),
                     ),
                   )
-                : NoteContent(note),
+                : NoteContent(note, onWiki: (target) => follow(note, target)),
           ),
         ),
         const Divider(height: 1),
