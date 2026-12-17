@@ -147,7 +147,7 @@ void main() {
     expect(notes.single.body, 'Une ligne');
   });
 
-  testWidgets('Full-width notes, search, source and compact layouts', (
+  testWidgets('Full-width notes, search, sharing and compact layouts', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -175,24 +175,29 @@ void main() {
     expect(find.text('Ginger lemonade'), findsOneWidget);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mobile preview'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Dark theme'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Light theme'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'canal');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Walk along the canal'));
-    await tester.pumpAndSettle();
-    expect(find.text('canal.md'), findsOneWidget);
-    await tester.tap(find.byTooltip('Close preview'));
+    for (final action in ['Open folder', 'Refresh (F5)', 'Mobile preview']) {
+      expect(find.text(action), findsNothing);
+    }
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).closeDrawer();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ginger lemonade'));
     await tester.pumpAndSettle();
     expect(find.text('lemonade.md'), findsOneWidget);
-    await tester.tap(find.byTooltip('Show source'));
+    expect(find.byTooltip('Show source'), findsNothing);
+    expect(find.byTooltip('Copy Markdown'), findsOneWidget);
+    const channel = MethodChannel('angoon/linux');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    MethodCall? sent;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      sent = call;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.tap(find.byTooltip('Share a copy'));
     await tester.pumpAndSettle();
-    expect(find.byType(SelectableText), findsOneWidget);
+    expect(sent?.method, 'share');
+    expect(sent?.arguments['filename'], 'lemonade.md');
+    expect(sent?.arguments['markdown'], contains('honey'));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Clear'), findsOneWidget);

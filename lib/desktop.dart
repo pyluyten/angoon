@@ -9,7 +9,6 @@ import 'clone_page.dart';
 import 'repositories.dart';
 import 'repository_actions.dart';
 import 'linux_engine.dart';
-import 'mobile_preview.dart';
 import 'note_store.dart';
 import 'note_grid.dart';
 import 'note_selection.dart';
@@ -69,7 +68,6 @@ class _DesktopNotebookState extends State<DesktopNotebook>
   Directory? clone;
   String? selected;
   List<Note> notes = [];
-  bool sourceView = false;
   bool loading = false;
   bool reading = false;
   String? error;
@@ -153,20 +151,14 @@ class _DesktopNotebookState extends State<DesktopNotebook>
     }
   }
 
-  Future<void> openFolder() async {
-    if (loading) return;
+  Future<void> share(Note note) async {
     try {
-      final path = await const MethodChannel('angoon/linux')
-          .invokeMethod<String>('chooseDirectory');
-      if (!mounted || path == null || loading) return;
-      if (path == '/' || path == env['HOME']) {
-        message('Choose a subfolder containing your notes.');
-        return;
-      }
-      folder = Directory(path);
-      await load(target: _Source.folder);
-    } on PlatformException catch (e) {
-      if (mounted) message(e.message ?? 'Could not open this folder.');
+      await const MethodChannel('angoon/linux').invokeMethod<void>('share', {
+        'filename': note.filename.split('/').last,
+        'markdown': note.markdown,
+      });
+    } on PlatformException {
+      if (mounted) message('Could not share this note.');
     }
   }
 
@@ -225,7 +217,6 @@ class _DesktopNotebookState extends State<DesktopNotebook>
 
   void back() {
     setState(() {
-      sourceView = false;
       if (history.isEmpty) {
         reading = false;
       } else {
@@ -239,7 +230,6 @@ class _DesktopNotebookState extends State<DesktopNotebook>
     shortcuts.requestFocus();
     setState(() {
       selected = note.filename;
-      sourceView = false;
       reading = true;
     });
   }
@@ -270,9 +260,6 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                   extentOffset: search.text.length,
                 );
               },
-              const SingleActivator(LogicalKeyboardKey.keyO, control: true):
-                  openFolder,
-              const SingleActivator(LogicalKeyboardKey.f5): () => load(),
               const SingleActivator(LogicalKeyboardKey.escape): () {
                 if (reading) {
                   back();
@@ -325,9 +312,6 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                   clone: clone != null && env['ANGOON_DEMO_URL'] != null
                       ? null
                       : openClone,
-                  open: openFolder,
-                  refresh: () => load(),
-                  preview: error == null ? preview : null,
                 ),
           floatingActionButton:
               showList && !loading && !selecting && store != null
@@ -351,27 +335,6 @@ class _DesktopNotebookState extends State<DesktopNotebook>
         ),
       ),
     );
-  }
-
-  Future<void> preview() async {
-    await showDialog<void>(
-      context: context,
-      builder: (_) => MobilePreview(
-        notes,
-        store: store,
-        settings: preferences,
-        onSync: source == _Source.clone
-            ? () => showSync(context, books.current)
-            : null,
-        cloned: source == _Source.clone,
-      ),
-    );
-    if (!mounted) return;
-    if (store != null) {
-      await load();
-    } else {
-      setState(() => notes.sort(preferences.order.compare));
-    }
   }
 
   Widget overview(BuildContext context, List<Note> results, Note? active) {
@@ -453,9 +416,9 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                   onPressed: loading ? null : () => edit(note),
                 ),
               IconButton(
-                tooltip: sourceView ? 'Show preview' : 'Show source',
-                icon: Icon(sourceView ? Icons.visibility_outlined : Icons.code),
-                onPressed: () => setState(() => sourceView = !sourceView),
+                tooltip: 'Share a copy',
+                icon: const Icon(Icons.share_outlined),
+                onPressed: () => share(note),
               ),
               IconButton(
                 tooltip: 'Copy Markdown',
@@ -472,22 +435,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
         Expanded(
           child: KeyedSubtree(
             key: ObjectKey(note),
-            child: sourceView
-                ? SingleChildScrollView(
-                    primary: false,
-                    padding: const EdgeInsets.all(26),
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: SelectableText(
-                        note.markdown,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          height: 1.55,
-                        ),
-                      ),
-                    ),
-                  )
-                : NoteContent(note, onWiki: (target) => follow(note, target)),
+            child: NoteContent(note, onWiki: (target) => follow(note, target)),
           ),
         ),
         const Divider(height: 1),
@@ -508,7 +456,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                 ),
               ),
               Text(
-                sourceView ? 'Markdown source' : 'Markdown preview',
+                'Markdown preview',
                 style: Theme.of(context).textTheme.labelMedium
                     ?.copyWith(color: colors.primary),
               ),

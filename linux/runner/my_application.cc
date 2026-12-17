@@ -1,6 +1,8 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <fcntl.h>
+#include <glib/gstdio.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -11,26 +13,76 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
-static void choose_directory(FlMethodChannel*, FlMethodCall* call, gpointer data) {
-  if (g_strcmp0(fl_method_call_get_name(call), "chooseDirectory") != 0) {
+// Give the desktop portal a read-only descriptor for an independent copy.
+// Keep the copy available while the chooser and the receiving app start.
+static void remove_copy(gpointer data) {
+  auto* path = static_cast<gchar*>(data);
+  g_autofree gchar* dir = g_path_get_dirname(path);
+  g_remove(path);
+  g_rmdir(dir);
+  g_free(path);
+}
+
+static void share_note(FlMethodChannel*, FlMethodCall* call, gpointer data) {
+  if (g_strcmp0(fl_method_call_get_name(call), "share") != 0) {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;
   }
-  auto* picker = gtk_file_chooser_native_new(
-      "Open notebook", GTK_WINDOW(data), GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER,
-      "Open", "Cancel");
-  gtk_native_dialog_set_modal(GTK_NATIVE_DIALOG(picker), TRUE);
-  g_signal_connect(picker, "response", G_CALLBACK(+[](
-      GtkNativeDialog* dialog, gint response, gpointer payload) {
-    auto* pending = FL_METHOD_CALL(payload);
-    g_autofree gchar* path = response == GTK_RESPONSE_ACCEPT
-        ? gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog)) : nullptr;
-    g_autoptr(FlValue) result = path ? fl_value_new_string(path) : fl_value_new_null();
-    fl_method_call_respond_success(pending, result, nullptr);
-    g_object_unref(pending);
-    g_object_unref(dialog);
-  }), g_object_ref(call));
-  gtk_native_dialog_show(GTK_NATIVE_DIALOG(picker));
+  auto* bus = g_application_get_dbus_connection(G_APPLICATION(data));
+  auto* args = fl_method_call_get_args(call);
+  auto* name = fl_value_get_string(fl_value_lookup_string(args, "filename"));
+  auto* text = fl_value_get_string(fl_value_lookup_string(args, "markdown"));
+  // The host portal cannot resolve files in Flatpak's private /tmp.
+  g_autofree gchar* dir = g_build_filename(g_get_user_cache_dir(),
+                                           "angoon-XXXXXX", nullptr);
+  if (!bus || !name[0] || !strcmp(name, ".") || !strcmp(name, "..") ||
+      strchr(name, '/') || g_mkdir_with_parents(g_get_user_cache_dir(), 0700) ||
+      !g_mkdtemp(dir)) {
+    fl_method_call_respond_error(call, "copy", "Cannot share note", nullptr, nullptr);
+    return;
+  }
+  g_autofree gchar* path = g_build_filename(dir, name, nullptr);
+  if (!g_file_set_contents(path, text, -1, nullptr)) {
+    g_rmdir(dir);
+    fl_method_call_respond_error(call, "copy", "Cannot share note", nullptr, nullptr);
+    return;
+  }
+  int fd = g_open(path, O_RDONLY | O_CLOEXEC, 0);
+  if (fd < 0) {
+    remove_copy(g_steal_pointer(&path));
+    fl_method_call_respond_error(call, "open", "Cannot open copy", nullptr, nullptr);
+    return;
+  }
+  g_autoptr(GUnixFDList) files = g_unix_fd_list_new_from_array(&fd, 1);
+  GVariantBuilder options;
+  g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+  g_variant_builder_add(&options, "{sv}", "ask", g_variant_new_boolean(TRUE));
+  g_dbus_connection_call_with_unix_fd_list(
+      bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+      "org.freedesktop.portal.OpenURI", "OpenFile",
+      g_variant_new("(sha{sv})", "", 0, &options), G_VARIANT_TYPE("(o)"),
+      G_DBUS_CALL_FLAGS_NONE, -1, files, nullptr,
+      [](GObject* object, GAsyncResult* result, gpointer payload) {
+        auto* pending = FL_METHOD_CALL(payload);
+        g_autoptr(GError) error = nullptr;
+        g_autoptr(GVariant) reply = g_dbus_connection_call_with_unix_fd_list_finish(
+            G_DBUS_CONNECTION(object), nullptr, result, &error);
+        if (error) {
+          fl_method_call_respond_error(pending, "portal", error->message, nullptr, nullptr);
+        } else {
+          fl_method_call_respond_success(pending, nullptr, nullptr);
+        }
+        g_object_unref(pending);
+      }, g_object_ref(call));
+  // Remove on normal shutdown, or after an hour in long-running sessions.
+  auto* app = G_APPLICATION(data);
+  g_signal_connect_swapped(app, "shutdown", G_CALLBACK(+[](gpointer file) {
+    g_source_remove_by_user_data(file);
+  }), path);
+  g_timeout_add_seconds_full(G_PRIORITY_DEFAULT, 3600, [](gpointer file) {
+    g_signal_handlers_disconnect_by_data(g_application_get_default(), file);
+    return G_SOURCE_REMOVE;
+  }, g_steal_pointer(&path), remove_copy);
 }
 
 // Called when first Flutter frame received.
@@ -99,7 +151,7 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlMethodChannel) channel = fl_method_channel_new(
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
       "angoon/linux", FL_METHOD_CODEC(codec));
-  fl_method_channel_set_method_call_handler(channel, choose_directory, window, nullptr);
+  fl_method_channel_set_method_call_handler(channel, share_note, application, nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

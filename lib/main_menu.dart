@@ -137,9 +137,6 @@ class MainMenu extends StatelessWidget {
     this.repositories = const [],
     this.assist,
     this.remove,
-    this.open,
-    this.preview,
-    this.refresh,
   });
   final Map<String, VoidCallback> books;
   final String active;
@@ -147,7 +144,7 @@ class MainMenu extends StatelessWidget {
   final VoidCallback changed;
   final Iterable<String> repositories;
   final ValueChanged<String>? assist, remove;
-  final VoidCallback? clone, open, preview, refresh;
+  final VoidCallback? clone;
 
   @override
   Widget build(BuildContext context) {
@@ -234,24 +231,6 @@ class MainMenu extends StatelessWidget {
                 ),
                 subtitle: const Text('GitHub · GitLab · SSH'),
                 onTap: () => choose(clone!),
-              ),
-            if (open != null)
-              ListTile(
-                leading: const Icon(Icons.folder_open_outlined),
-                title: const Text('Open folder'),
-                onTap: () => choose(open!),
-              ),
-            if (refresh != null)
-              ListTile(
-                leading: const Icon(Icons.refresh),
-                title: const Text('Refresh (F5)'),
-                onTap: () => choose(refresh!),
-              ),
-            if (preview != null)
-              ListTile(
-                leading: const Icon(Icons.phone_android_outlined),
-                title: const Text('Mobile preview'),
-                onTap: () => choose(preview!),
               ),
             const Divider(height: 36),
             ListTile(
