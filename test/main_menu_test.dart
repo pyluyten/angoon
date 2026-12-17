@@ -17,6 +17,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('About'));
     await tester.pumpAndSettle();
+    final version = File('pubspec.yaml')
+        .readAsLinesSync()
+        .singleWhere((line) => line.startsWith('version: '))
+        .split(' ')
+        .last;
+    expect(find.text(version), findsOneWidget);
     expect(find.text('Authors'), findsOneWidget);
     expect(find.text('Pierre-Yves Luyten'), findsOneWidget);
   });

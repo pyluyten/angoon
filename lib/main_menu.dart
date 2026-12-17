@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import 'list_preferences.dart';
@@ -331,10 +332,17 @@ class MainMenu extends StatelessWidget {
   }
 }
 
-void _showAbout(BuildContext context) {
+Future<void> _showAbout(BuildContext context) async {
+  final manifest = await rootBundle.loadString('pubspec.yaml');
+  final version = RegExp(
+    r'^version:\s*(\S+)',
+    multiLine: true,
+  ).firstMatch(manifest)?.group(1);
+  if (!context.mounted) return;
   showAboutDialog(
     context: context,
     applicationName: 'Angoon',
+    applicationVersion: version,
     applicationIcon: const _AngoonIcon(56),
     children: const [
       Text('Offline Markdown notebook with manual Git sync.'),

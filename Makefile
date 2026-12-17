@@ -3,12 +3,13 @@ LAB := ./tool/lab
 RUST_PACKAGE ?= rust
 ARCH_PACKAGES := base-devel git openssh $(RUST_PACKAGE) perl clang cmake ninja pkgconf gtk3 libsecret dbus gnome-keyring curl unzip zip xz glu
 
-.PHONY: install-launcher help arch-deps doctor deps build run demo analyze test test-ssh test-keyring check
+.PHONY: apk install-launcher help arch-deps doctor deps build run demo analyze test test-ssh test-keyring check
 
 help:
 	@echo "make arch-deps   Install Arch packages with pacman (Flutter SDK separate)"
 	@echo "make doctor      Check tools and Flutter"
 	@echo "make build       Build Angoon for Linux in debug mode"
+	@echo "make apk         Build the Android release APK for local testing (NixOS)"
 	@echo "make install-launcher   Add Angoon to the Linux applications menu"
 	@echo "make run         Open the lab"
 	@echo "make demo        Try cloning over local SSH"
@@ -24,6 +25,9 @@ doctor:
 
 deps:
 	$(LAB) flutter pub get
+
+apk: deps
+	$(LAB) flutter build apk --release --target-platform android-arm64,android-x64 --no-pub
 
 build: deps
 	$(LAB) flutter build linux --debug --no-pub
