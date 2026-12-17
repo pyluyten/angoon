@@ -1,25 +1,4 @@
-import 'package:markdown/markdown.dart' as md;
-
 import 'notes.dart';
-
-class WikiSyntax extends md.InlineSyntax {
-  WikiSyntax() : super(r'\[\[([^\[\]\r\n]+)\]\]', startCharacter: 0x5b);
-
-  static String hrefFor(String name) => 'wiki:${Uri.encodeComponent(name)}';
-
-  @override
-  bool onMatch(md.InlineParser parser, Match match) {
-    final name = match[1]!.trim();
-    if (name.isEmpty) {
-      parser.addNode(md.Text(match[0]!));
-    } else {
-      parser.addNode(
-        md.Element.text('a', name)..attributes['href'] = hrefFor(name),
-      );
-    }
-    return true;
-  }
-}
 
 /// Resolve against a single notebook, never a filtered list or the filesystem.
 Note? resolveWikiLink(Iterable<Note> notes, String target) {

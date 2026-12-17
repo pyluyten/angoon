@@ -1,3 +1,4 @@
+import 'package:angoon/markdown_syntax.dart';
 import 'package:angoon/notebook.dart';
 import 'package:angoon/notes.dart';
 import 'package:angoon/wiki_links.dart';

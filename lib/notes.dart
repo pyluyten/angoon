@@ -3,7 +3,11 @@ import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
+import 'markdown_syntax.dart';
+
 class Note {
+  late final Set<String> tags = extractTags(markdown);
+
   final String filename;
   final String title;
   final String markdown;
@@ -11,7 +15,7 @@ class Note {
   final int _bodyStart;
   String get body => markdown.substring(_bodyStart).trim();
 
-  const Note(
+  Note(
     this.filename,
     this.title,
     this.markdown, [
@@ -20,7 +24,7 @@ class Note {
   ]);
 
   factory Note.parse(String filename, String markdown, {int modified = 0}) {
-    final heading = RegExp(r'^\s*# ([^\r\n]+)').firstMatch(markdown);
+    final heading = RegExp(r'^\s*#[ \t]+([^\r\n]+)').firstMatch(markdown);
     if (heading != null) {
       return Note(
         filename,
@@ -70,6 +74,10 @@ class Note {
   bool matches(String query) {
     final term = query.trim().toLowerCase();
     if (term.isEmpty) return true;
+    if (term.startsWith('#') &&
+        tagToken.matchAsPrefix(term)?.end == term.length) {
+      return tags.contains(term);
+    }
     final heading = title.toLowerCase();
     final path = filename.toLowerCase();
     if (heading.contains(term) || path.contains(term)) return true;

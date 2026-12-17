@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'markdown_syntax.dart';
+import 'theme.dart';
+
 /// Style the source only. All offsets, including IME ranges, stay in UTF-16.
 class MarkdownController extends TextEditingController {
   MarkdownController({super.text});
@@ -63,9 +66,11 @@ class _Highlight {
     r'\\[^\w\s]'
     r'|(?<code>`+)(?!`).+?\k<code>(?!`)'
     r'|(?<link>\[\[[^\[\]\r\n]+\]\]|!?\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])|<https?://[^<>\s]+>|<[^<>\s]+@[^<>\s]+>|(?:https?://|www\.)[^\s<>]+)'
+    '|(?<hashtag>$tagPattern)'
     r'|(?<tag><[^<>]+>)'
     r'|(?<em>\*{1,3}|(?<!\w)_{1,3}|~~)(?!\s)(.+?)(?<!\s)\k<em>'
     r'|\|',
+    unicode: true,
   );
 
   void add(String s, [TextStyle? style]) {
@@ -106,6 +111,7 @@ class _Highlight {
         '|' => marker,
         _ when m.namedGroup('code') != null => code,
         _ when m.namedGroup('link') != null => link,
+        _ when m.namedGroup('hashtag') != null => tagStyle(colors),
         _ when m.namedGroup('tag') != null => TextStyle(color: colors.tertiary),
         _ when em == '~~' => TextStyle(
           decoration: TextDecoration.lineThrough,

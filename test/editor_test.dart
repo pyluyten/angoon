@@ -61,7 +61,7 @@ void main() {
   );
 
   test('Search titles and accented file names', () {
-    const note = Note('projet/École.md', 'Idées de Noël', 'Contenu');
+    final note = Note('projet/École.md', 'Idées de Noël', 'Contenu');
     expect(note.matches(' idees DE noel '), isTrue);
     expect(note.matches('ecole'), isTrue);
     expect(note.matches('CONTENU'), isTrue);

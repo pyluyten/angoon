@@ -10,6 +10,7 @@ void main() {
     ) async {
       const source =
           '# Été 🌱\r\n- [x] **fait** et _suite_ ~~retiré~~\n'
+          'Lunch #cuisine\n'
           '> [lien](https://example.org) et `code`\n'
           '~~~dart\n**brut**\n~~~\n'
           '| A | B |\n|---|---|\n\\*non italique\\*\n';
@@ -33,6 +34,10 @@ void main() {
           .firstWhere((s) => s.text == text)
           .style;
       expect(style('# Été 🌱\r')?.color, Theme.of(context).colorScheme.primary);
+      expect(
+        style('#cuisine')?.backgroundColor,
+        Theme.of(context).colorScheme.primaryContainer,
+      );
       expect(style('- [x] ')?.fontWeight, FontWeight.bold);
       expect(style('**fait**')?.fontWeight, FontWeight.bold);
       expect(style('_suite_')?.fontStyle, FontStyle.italic);

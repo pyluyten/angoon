@@ -9,8 +9,10 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'markdown_syntax.dart';
 import 'note_store.dart';
 import 'notes.dart';
+import 'theme.dart';
 import 'wiki_links.dart';
 
 mixin WikiNavigation<T extends StatefulWidget> on State<T> {
@@ -231,7 +233,8 @@ class NoteContent extends StatelessWidget {
             child: selectable(
               MarkdownBody(
                 data: '# ${note.title}\n\n${note.body}',
-                inlineSyntaxes: [WikiSyntax()],
+                inlineSyntaxes: noteSyntaxes(),
+                builders: {'hashtag': _TagBuilder()},
                 extensionSet: md.ExtensionSet.gitHubFlavored,
                 onTapLink: (label, href, _) => openLink(context, label, href),
                 imageBuilder: (_, title, alt) => Text(alt ?? title ?? 'Image'),
@@ -279,6 +282,24 @@ class NoteContent extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _TagBuilder extends MarkdownElementBuilder {
+  @override
+  Widget visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    return Text.rich(
+      TextSpan(
+        text: element.textContent,
+        style: (parentStyle ?? const TextStyle()).merge(tagStyle(colors)),
       ),
     );
   }

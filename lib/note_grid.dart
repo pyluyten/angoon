@@ -2,7 +2,40 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'list_preferences.dart';
+import 'markdown_syntax.dart';
 import 'notes.dart';
+import 'theme.dart';
+
+Text _previewText(
+  Note note,
+  String value,
+  ColorScheme colors, {
+  TextStyle? style,
+  int? maxLines,
+  TextOverflow? overflow,
+}) {
+  final spans = <TextSpan>[];
+  var offset = 0;
+  for (final match in tagToken.allMatches(value)) {
+    final tag = match[0]!;
+    if (!note.tags.contains(tag.toLowerCase())) continue;
+    if (offset < match.start) {
+      spans.add(TextSpan(text: value.substring(offset, match.start)));
+    }
+    spans.add(TextSpan(text: tag, style: tagStyle(colors)));
+    offset = match.end;
+  }
+  if (spans.isEmpty) {
+    return Text(value, style: style, maxLines: maxLines, overflow: overflow);
+  }
+  if (offset < value.length) spans.add(TextSpan(text: value.substring(offset)));
+  return Text.rich(
+    TextSpan(children: spans),
+    style: style,
+    maxLines: maxLines,
+    overflow: overflow,
+  );
+}
 
 class NoteResults extends StatelessWidget {
   const NoteResults({
@@ -83,16 +116,20 @@ class NoteResults extends StatelessWidget {
                         horizontal: 20,
                         vertical: 6,
                       ),
-                      title: Text(
+                      title: _previewText(
+                        note,
                         note.title,
+                        colors,
                         style: text.titleMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       subtitle: !preferences.excerpts
                           ? null
-                          : Text(
+                          : _previewText(
+                              note,
                               note.body.replaceAll(RegExp(r'\s+'), ' '),
+                              colors,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -187,8 +224,10 @@ class NoteGrid extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: Text(
+                              child: _previewText(
+                                note,
                                 note.title,
+                                colors,
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.titleMedium?.copyWith(
@@ -208,8 +247,10 @@ class NoteGrid extends StatelessWidget {
                         ),
                         if (body.isNotEmpty) ...[
                           const SizedBox(height: 8),
-                          Text(
+                          _previewText(
+                            note,
                             body,
+                            colors,
                             maxLines: 10,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium?.copyWith(

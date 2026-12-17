@@ -29,3 +29,9 @@ ThemeData angoonTheme(
     brightness: brightness,
   ),
 );
+
+TextStyle tagStyle(ColorScheme colors) => TextStyle(
+  color: colors.onPrimaryContainer,
+  backgroundColor: colors.primaryContainer,
+  fontWeight: FontWeight.w600,
+);
