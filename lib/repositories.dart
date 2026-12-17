@@ -49,6 +49,8 @@ class Repositories {
 
   NativeGitEngine _engine(String root, String id) => profile is LinuxGitEngine
       ? LinuxGitEngine(Directory('$root/repositories/$id'))
+      : profile is WindowsGitEngine
+      ? WindowsGitEngine(id)
       : AndroidGitEngine(id);
 
   Future<void> load() async {
@@ -58,7 +60,7 @@ class Repositories {
     if (await _directory(parent.path)) {
       await for (final folder in parent.list(followLinks: false)) {
         if (folder is! Directory) continue;
-        final id = folder.path.split('/').last;
+        final id = folder.path.split(Platform.pathSeparator).last;
         String name;
         try {
           name = utf8.decode(base64Url.decode(base64Url.normalize(id)));

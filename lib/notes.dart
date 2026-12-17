@@ -106,11 +106,14 @@ Future<List<Note>> loadRepositoryNotes(
 List<Note> _readNotes(Directory root, bool skipHidden) {
   final notes = <Note>[];
   final folders = [root];
-  final offset = root.path.length + (root.path.endsWith('/') ? 0 : 1);
+  final separator = Platform.pathSeparator;
+  final offset = root.path.length + (root.path.endsWith(separator) ? 0 : 1);
   while (folders.isNotEmpty) {
     final folder = folders.removeLast();
     for (final entity in folder.listSync(followLinks: false)) {
-      final name = entity.path.substring(entity.path.lastIndexOf('/') + 1);
+      final name = entity.path.substring(
+        entity.path.lastIndexOf(separator) + 1,
+      );
       if (name.toLowerCase() == '.git' ||
           (skipHidden && name.startsWith('.'))) {
         continue;
@@ -122,7 +125,7 @@ List<Note> _readNotes(Directory root, bool skipHidden) {
         if (stat.type != FileSystemEntityType.file) continue;
         notes.add(
           Note.parse(
-            entity.path.substring(offset),
+            entity.path.substring(offset).replaceAll(separator, '/'),
             entity.readAsStringSync(),
             modified: stat.modified.microsecondsSinceEpoch,
           ),

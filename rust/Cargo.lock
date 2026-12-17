@@ -62,6 +62,7 @@ dependencies = [
  "base64",
  "flutter_rust_bridge",
  "git2",
+ "libssh2-sys",
  "rand_core",
  "ssh-key",
  "tempfile",

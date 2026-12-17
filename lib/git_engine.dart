@@ -33,28 +33,9 @@ abstract interface class GitEngine {
   Future<Directory?> notebook();
 }
 
-class AndroidGitEngine extends NativeGitEngine {
-  AndroidGitEngine([this.id]);
-  final String? id;
-  Map<String, String?> get _scope => {'repository': id};
-
-  @override
-  Future<Directory?> notebook() async =>
-      Platform.isAndroid ? super.notebook() : null;
-
+abstract class ChannelGitEngine extends NativeGitEngine {
   static const storage = MethodChannel('angoon/storage');
-
-  @override
-  Future<HostFingerprint?> clone(
-    String address,
-    String branch, {
-    String? approved,
-  }) async {
-    if (approved == null) {
-      await storage.invokeMethod<void>('prepareClone', _scope);
-    }
-    return super.clone(address, branch, approved: approved);
-  }
+  Map<String, String?> get _scope;
 
   @override
   Future<String> get root async =>
@@ -74,6 +55,45 @@ class AndroidGitEngine extends NativeGitEngine {
   @override
   Future<Uint8List> unlock() async =>
       (await storage.invokeMethod<Uint8List>('unlock', _scope))!;
+}
+
+class AndroidGitEngine extends ChannelGitEngine {
+  AndroidGitEngine([this.id]);
+  final String? id;
+
+  @override
+  Map<String, String?> get _scope => {'repository': id};
+
+  @override
+  Future<HostFingerprint?> clone(
+    String address,
+    String branch, {
+    String? approved,
+  }) async {
+    if (approved == null) {
+      await ChannelGitEngine.storage.invokeMethod<void>(
+        'prepareClone',
+        _scope,
+      );
+    }
+    return super.clone(address, branch, approved: approved);
+  }
+
+  @override
+  Future<Directory?> notebook() async =>
+      Platform.isAndroid ? super.notebook() : null;
+}
+
+class WindowsGitEngine extends ChannelGitEngine {
+  WindowsGitEngine([this.id]);
+  final String? id;
+
+  @override
+  Map<String, String?> get _scope => {'repository': id};
+
+  @override
+  Future<Directory?> notebook() async =>
+      Platform.isWindows ? super.notebook() : null;
 }
 
 abstract interface class SyncEngine {
@@ -150,6 +170,10 @@ abstract class NativeGitEngine implements GitEngine, SyncEngine, MergeEngine {
     externalLibrary: Platform.isLinux
         ? ExternalLibrary.open(
             '${File(Platform.resolvedExecutable).parent.path}/lib/libangoon_git.so',
+          )
+        : Platform.isWindows
+        ? ExternalLibrary.open(
+            '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}angoon_git.dll',
           )
         : null,
   );

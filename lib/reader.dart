@@ -36,7 +36,7 @@ class _ReaderState extends State<Reader> {
 
   Future<void> share(bool file) async {
     try {
-      await AndroidGitEngine.storage.invokeMethod<void>('share', {
+      await ChannelGitEngine.storage.invokeMethod<void>('share', {
         'text': note.markdown,
         if (file) 'file': note.filename.split('/').last,
       });

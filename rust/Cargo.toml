@@ -20,5 +20,8 @@ url = "2"
 zeroize = "1"
 tempfile = "3"
 
+[target.'cfg(windows)'.dependencies]
+libssh2-sys = { version = "0.3.4", features = ["openssl-on-win32", "vendored-openssl"] }
+
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

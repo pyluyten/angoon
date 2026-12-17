@@ -37,12 +37,14 @@ class Notebook extends StatefulWidget {
 }
 
 class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
-  late final AndroidGitEngine engine = AndroidGitEngine();
+  late final ChannelGitEngine engine = Platform.isWindows
+      ? WindowsGitEngine()
+      : AndroidGitEngine();
   late final books = Repositories(engine);
   NoteStore? store;
   late final preferences = widget.previewSettings ?? ListPreferences();
   late final Future<void> settings =
-      Platform.isAndroid && widget.previewNotes == null
+      (Platform.isAndroid || Platform.isWindows) && widget.previewNotes == null
       ? Future.wait([engine.root.then(preferences.load), books.load()])
             .then((_) {})
       : Future.value();
@@ -88,14 +90,16 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
     }
     final directory = await books.current.notebook();
     cloned = directory != null && !local;
-    if (!Platform.isAndroid) return loadDemoNotes();
+    if (!Platform.isAndroid && !Platform.isWindows) return loadDemoNotes();
     store = cloned
         ? NoteStore(directory!)
         : await NoteStore.local(await engine.root);
-    try {
-      await AndroidGitEngine.storage.invokeMethod<void>('documentsChanged');
-    } on PlatformException {
-      // A picker refresh failure must not block reading local notes.
+    if (Platform.isAndroid) {
+      try {
+        await ChannelGitEngine.storage.invokeMethod<void>('documentsChanged');
+      } on PlatformException {
+        // A picker refresh failure must not block reading local notes.
+      }
     }
     return store!.read();
   }
@@ -165,7 +169,10 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                         )
                       : null,
                   remove: ready ? removeBook : null,
-                  clone: ready && !preview && Platform.isAndroid
+                  clone:
+                      ready &&
+                          !preview &&
+                          (Platform.isAndroid || Platform.isWindows)
                       ? openClone
                       : null,
                 ),
