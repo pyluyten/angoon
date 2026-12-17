@@ -25,10 +25,11 @@ angoon will keep growing to solve my needs. make a bug report if it does somethi
 
 ## Roadmap
 
-- maybe : tags, links, reverse links, or even notes maps
-- maybe : a better markdown editor (insert tables??)
-- pin?, reminders?
+- a better markdown editor (insert tables??)
+- pin?, notes color?
+- reminders?
 - medias?
+- reverse links, or even notes maps
 
 ## Platforms
 
