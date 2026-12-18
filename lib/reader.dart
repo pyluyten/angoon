@@ -118,6 +118,11 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
         'text': note.markdown,
         if (file) 'file': note.filename.split('/').last,
       });
+      if (Platform.isWindows && !file && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Markdown copied to clipboard.')),
+        );
+      }
     } on PlatformException {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -137,13 +142,16 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
         leading: history.isEmpty ? null : BackButton(onPressed: back),
         title: Text(note.filename),
         actions: [
-          if (Platform.isAndroid)
+          if (Platform.isAndroid || Platform.isWindows)
             PopupMenuButton<bool>(
               tooltip: 'Share a copy',
               icon: const Icon(Icons.share_outlined),
               onSelected: share,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: false, child: Text('Share text')),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: false,
+                  child: Text(Platform.isWindows ? 'Copy text' : 'Share text'),
+                ),
                 PopupMenuItem(value: true, child: Text('Share .md file')),
               ],
             ),

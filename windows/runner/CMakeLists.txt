@@ -37,6 +37,7 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE
   "dwmapi.lib"
   "crypt32.lib"
+  "comdlg32.lib"
   "shell32.lib"
   "ole32.lib"
 )

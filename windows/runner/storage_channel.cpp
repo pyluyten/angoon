@@ -1,11 +1,15 @@
 #include "storage_channel.h"
 
 #include <windows.h>
+#include <commdlg.h>
 #include <dpapi.h>
 #include <shlobj.h>
 
 #include <algorithm>
+#include <climits>
+#include <cstring>
 #include <filesystem>
+#include <limits>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -278,6 +282,159 @@ const EncodableValue* Argument(const EncodableMap* arguments,
   return item == arguments->end() ? nullptr : &item->second;
 }
 
+std::optional<std::wstring> Utf8ToWide(const std::string& value,
+                                       std::string* error) {
+  if (value.size() > INT_MAX || value.find('\0') != std::string::npos) {
+    *error = "Le contenu à partager est invalide ou trop volumineux.";
+    return std::nullopt;
+  }
+  if (value.empty()) {
+    return std::wstring();
+  }
+  const int length = MultiByteToWideChar(
+      CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+      static_cast<int>(value.size()), nullptr, 0);
+  if (length == 0) {
+    *error = "Le contenu à partager n’est pas un texte UTF-8 valide.";
+    return std::nullopt;
+  }
+  std::wstring result(static_cast<std::size_t>(length), L'\0');
+  if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+                          static_cast<int>(value.size()), result.data(),
+                          length) == 0) {
+    *error = "Impossible de convertir le contenu à partager.";
+    return std::nullopt;
+  }
+  return result;
+}
+
+bool CopyText(const std::string& text, std::string* error) {
+  const auto wide_text = Utf8ToWide(text, error);
+  if (!wide_text ||
+      wide_text->size() >=
+          (std::numeric_limits<SIZE_T>::max() / sizeof(wchar_t)) - 1) {
+    if (wide_text) {
+      *error = "Le contenu à copier est trop volumineux.";
+    }
+    return false;
+  }
+  const SIZE_T bytes = (wide_text->size() + 1) * sizeof(wchar_t);
+  HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
+  if (memory == nullptr) {
+    *error = Win32Error("Impossible de préparer le texte à copier",
+                        GetLastError());
+    return false;
+  }
+  auto* destination = static_cast<wchar_t*>(GlobalLock(memory));
+  if (destination == nullptr) {
+    const DWORD code = GetLastError();
+    GlobalFree(memory);
+    *error = Win32Error("Impossible de préparer le texte à copier", code);
+    return false;
+  }
+  std::memcpy(destination, wide_text->data(),
+              wide_text->size() * sizeof(wchar_t));
+  destination[wide_text->size()] = L'\0';
+  GlobalUnlock(memory);
+
+  if (!OpenClipboard(GetActiveWindow())) {
+    const DWORD code = GetLastError();
+    GlobalFree(memory);
+    *error = Win32Error("Impossible d’ouvrir le presse-papiers", code);
+    return false;
+  }
+  bool success = false;
+  DWORD failure = ERROR_SUCCESS;
+  if (!EmptyClipboard()) {
+    failure = GetLastError();
+  } else if (SetClipboardData(CF_UNICODETEXT, memory) == nullptr) {
+    failure = GetLastError();
+  } else {
+    success = true;
+  }
+  CloseClipboard();
+  if (!success) {
+    GlobalFree(memory);
+    *error = Win32Error("Impossible de copier le texte", failure);
+  }
+  return success;
+}
+
+bool SaveMarkdown(const std::string& name,
+                  const std::string& markdown,
+                  std::string* error) {
+  if (name.empty() || name.size() > 255 || name == "." || name == ".." ||
+      name.find_first_of("/\\\r\n") != std::string::npos ||
+      name.size() < 3 ||
+      _stricmp(name.c_str() + name.size() - 3, ".md") != 0) {
+    *error = "Le nom du fichier Markdown est invalide.";
+    return false;
+  }
+  const auto wide_name = Utf8ToWide(name, error);
+  if (!wide_name) {
+    return false;
+  }
+  std::vector<wchar_t> filename(32768, L'\0');
+  if (wide_name->size() >= filename.size()) {
+    *error = "Le nom du fichier est trop long.";
+    return false;
+  }
+  std::copy(wide_name->begin(), wide_name->end(), filename.begin());
+
+  OPENFILENAMEW dialog{};
+  dialog.lStructSize = static_cast<DWORD>(sizeof(dialog));
+  dialog.hwndOwner = GetActiveWindow();
+  dialog.lpstrFilter = L"Markdown files (*.md)\0*.md\0All files (*.*)\0*.*\0";
+  dialog.lpstrFile = filename.data();
+  dialog.nMaxFile = static_cast<DWORD>(filename.size());
+  dialog.lpstrDefExt = L"md";
+  dialog.Flags =
+      OFN_EXPLORER | OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR;
+  if (!GetSaveFileNameW(&dialog)) {
+    if (CommDlgExtendedError() == 0) {
+      return true;
+    }
+    *error = Win32Error("Impossible d’ouvrir la fenêtre d’enregistrement",
+                        CommDlgExtendedError());
+    return false;
+  }
+
+  HANDLE file = CreateFileW(filename.data(), GENERIC_WRITE, 0, nullptr,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) {
+    *error = Win32Error("Impossible de créer le fichier Markdown",
+                        GetLastError());
+    return false;
+  }
+  std::size_t offset = 0;
+  bool success = true;
+  DWORD failure = ERROR_SUCCESS;
+  while (offset < markdown.size()) {
+    const DWORD requested =
+        static_cast<DWORD>(std::min<std::size_t>(markdown.size() - offset,
+                                                 MAXDWORD));
+    DWORD written = 0;
+    if (!WriteFile(file, markdown.data() + offset, requested, &written,
+                   nullptr) ||
+        written == 0) {
+      success = false;
+      failure = GetLastError();
+      break;
+    }
+    offset += written;
+  }
+  if (success && !FlushFileBuffers(file)) {
+    success = false;
+    failure = GetLastError();
+  }
+  CloseHandle(file);
+  if (!success) {
+    *error = Win32Error("Impossible d’enregistrer le fichier Markdown",
+                        failure);
+  }
+  return success;
+}
+
 std::optional<std::string> RepositoryId(const EncodableMap* arguments,
                                         std::string* error) {
   const auto* value = Argument(arguments, "repository");
@@ -313,6 +470,32 @@ void HandleMethodCall(
   const auto repository = RepositoryId(arguments, &error);
   if (!repository) {
     result->Error("storage", error);
+    return;
+  }
+  if (call.method_name() == "share") {
+    const auto* text_value = Argument(arguments, "text");
+    const auto* text =
+        text_value == nullptr ? nullptr : std::get_if<std::string>(text_value);
+    if (text == nullptr) {
+      result->Error("share", "Le texte à partager est absent ou invalide.");
+      return;
+    }
+    const auto* file_value = Argument(arguments, "file");
+    if (file_value == nullptr || std::holds_alternative<std::monostate>(*file_value)) {
+      if (!CopyText(*text, &error)) {
+        result->Error("share", error);
+        return;
+      }
+    } else {
+      const auto* file = std::get_if<std::string>(file_value);
+      if (file == nullptr || !SaveMarkdown(*file, *text, &error)) {
+        result->Error("share",
+                      error.empty() ? "Le fichier Markdown est invalide."
+                                    : error);
+        return;
+      }
+    }
+    result->Success();
     return;
   }
   if (call.method_name() == "root") {

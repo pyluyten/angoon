@@ -3,9 +3,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:angoon/git_engine.dart';
+import 'package:angoon/notes.dart';
 import 'package:angoon/repositories.dart';
+import 'package:angoon/reader.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -87,5 +90,42 @@ void main() {
     await engine.storeIdentity('ssh-ed25519 test', Uint8List.fromList([1]));
     expect(await engine.unlock(), [4]);
     expect(scopes.whereType<String>(), everyElement(id));
+  });
+
+  testWidgets('Le lecteur Windows permet de copier et enregistrer une note', (
+    tester,
+  ) async {
+    if (!Platform.isWindows) return;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final requests = <Map<Object?, Object?>>[];
+    messenger.setMockMethodCallHandler(ChannelGitEngine.storage, (call) async {
+      expect(call.method, 'share');
+      requests.add(Map<Object?, Object?>.from(call.arguments as Map));
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(ChannelGitEngine.storage, null),
+    );
+
+    const markdown = '# Guide\n\nUn lien [[annexe]].';
+    await tester.pumpWidget(
+      MaterialApp(home: Reader(Note.parse('guide.md', markdown))),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Share a copy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy text'), findsOneWidget);
+    await tester.tap(find.text('Copy text'));
+    await tester.pumpAndSettle();
+    expect(requests.single, {'text': markdown});
+    expect(find.text('Markdown copied to clipboard.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Share a copy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share .md file'));
+    await tester.pumpAndSettle();
+    expect(requests.last, {'text': markdown, 'file': 'guide.md'});
   });
 }
