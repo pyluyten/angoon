@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'markdown_syntax.dart';
+import 'note_menu.dart';
 import 'note_store.dart';
 import 'notes.dart';
 import 'theme.dart';
@@ -162,6 +163,14 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
               onPressed: edit,
               icon: const Icon(Icons.edit_outlined),
             ),
+          NoteMenu(
+            note: note,
+            notebook: notebook.values,
+            onOpen: (source) {
+              rememberSource(note);
+              setState(() => note = source);
+            },
+          ),
         ],
       ),
       body: SafeArea(

@@ -1,11 +1,11 @@
 import 'notes.dart';
 
+String _wikiName(String target) =>
+    target.trim().replaceFirst(RegExp(r'\.md$', caseSensitive: false), '');
+
 /// Resolve against a single notebook, never a filtered list or the filesystem.
 Note? resolveWikiLink(Iterable<Note> notes, String target) {
-  final name = target.trim().replaceFirst(
-    RegExp(r'\.md$', caseSensitive: false),
-    '',
-  );
+  final name = _wikiName(target);
   if (name.isEmpty ||
       name.contains('\\') ||
       name.split('/').any((part) => part.isEmpty || part.startsWith('.'))) {
@@ -34,4 +34,36 @@ Note? resolveWikiLink(Iterable<Note> notes, String target) {
   }
   return unique((n) => n.filename.split('/').last.toLowerCase() == lower) ??
       unique((n) => n.title.toLowerCase() == name.toLowerCase());
+}
+
+/// Only count links that would actually open this note in this notebook.
+List<Note> backlinks(Iterable<Note> notebook, Note current) {
+  final path = current.filename.toLowerCase();
+  final candidates = {
+    path,
+    path.split('/').last,
+    '${current.title.toLowerCase()}.md',
+  };
+  final resolved = <String, bool>{};
+
+  bool pointsHere(String target) {
+    // Avoid a full notebook lookup for unrelated links.
+    if (!candidates.contains('${_wikiName(target).toLowerCase()}.md')) {
+      return false;
+    }
+    try {
+      return resolveWikiLink(notebook, target)?.filename == current.filename;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  return [
+    for (final note in notebook)
+      if (note.filename != current.filename &&
+          note.wikiTargets.any(
+            (target) => resolved.putIfAbsent(target, () => pointsHere(target)),
+          ))
+        note,
+  ];
 }

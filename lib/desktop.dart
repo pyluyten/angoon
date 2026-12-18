@@ -9,6 +9,7 @@ import 'clone_page.dart';
 import 'repositories.dart';
 import 'repository_actions.dart';
 import 'linux_engine.dart';
+import 'note_menu.dart';
 import 'note_store.dart';
 import 'note_grid.dart';
 import 'note_selection.dart';
@@ -426,6 +427,14 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: note.markdown));
                   if (mounted) message('Markdown copied');
+                },
+              ),
+              NoteMenu(
+                note: note,
+                notebook: notes,
+                onOpen: (source) {
+                  rememberSource(note);
+                  select(source, linked: true);
                 },
               ),
             ],

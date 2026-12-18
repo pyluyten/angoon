@@ -6,7 +6,14 @@ import 'package:flutter/services.dart';
 import 'markdown_syntax.dart';
 
 class Note {
-  late final Set<String> tags = extractTags(markdown);
+  // Parse Markdown at most once per note when searching tags or backlinks.
+  late final _references = extractReferences(markdown);
+  late final Set<String> tags = tagToken.hasMatch(markdown)
+      ? _references.tags
+      : const {};
+  late final Set<String> wikiTargets = markdown.contains('[[')
+      ? _references.wikiTargets
+      : const {};
 
   final String filename;
   final String title;

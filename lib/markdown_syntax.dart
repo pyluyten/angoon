@@ -44,14 +44,19 @@ class TagSyntax extends md.InlineSyntax {
 
 List<md.InlineSyntax> noteSyntaxes() => [WikiSyntax(), TagSyntax()];
 
-Set<String> extractTags(String source) {
-  if (!tagToken.hasMatch(source)) return const {};
+({Set<String> tags, Set<String> wikiTargets}) extractReferences(String source) {
   final tags = <String>{};
+  final targets = <String>{};
   void collect(md.Node node) {
     if (node is! md.Element) return;
     if (node.tag == 'hashtag') {
       tags.add(node.textContent.toLowerCase());
-    } else if (node.tag != 'a' && node.tag != 'img') {
+    } else if (node.tag == 'a') {
+      final label = node.textContent;
+      if (node.attributes['href'] == WikiSyntax.hrefFor(label)) {
+        targets.add(label);
+      }
+    } else if (node.tag != 'img') {
       node.children?.forEach(collect);
     }
   }
@@ -62,5 +67,8 @@ Set<String> extractTags(String source) {
     encodeHtml: false,
   );
   document.parse(source).forEach(collect);
-  return Set.unmodifiable(tags);
+  return (
+    tags: Set<String>.unmodifiable(tags),
+    wikiTargets: Set<String>.unmodifiable(targets),
+  );
 }
