@@ -123,16 +123,17 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
     }
   }
 
-  void openNote(Note note, List<Note> notebook) {
+  Future<void> openNote(Note note, List<Note> notebook) async {
     if (selecting) return toggleNote(note);
     FocusScope.of(context).unfocus();
-    Navigator.push(
+    final tag = await Navigator.push<String>(
       context,
-      MaterialPageRoute<void>(
+      MaterialPageRoute<String>(
         builder: (_) =>
             Reader(note, notes: notebook, store: store, onChange: refresh),
       ),
     );
+    if (mounted && tag != null) setState(() => search.text = tag);
   }
 
   final search = TextEditingController();

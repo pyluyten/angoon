@@ -4,7 +4,45 @@ import 'package:angoon/reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'editor_test.dart' show MemoryStore;
+
 void main() {
+  testWidgets('Tag taps leave wiki history and replace the active search', (
+    t,
+  ) async {
+    final store = MemoryStore();
+    for (final entry in {
+      'start': '# Start\n\n[[sport]]',
+      'sport': '# Sport\n\nToday #Gym!',
+      'second': '# Second\n\n#gym',
+      'other': '# Other\n\n#gymnastics',
+    }.entries) {
+      await store.save(await store.create(entry.key), entry.value);
+    }
+    await t.pumpWidget(
+      MaterialApp(
+        home: Notebook(previewNotes: const [], previewStore: store),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'star');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    await t.tapOnText(find.textRange.ofSubstring('sport'));
+    await t.pumpAndSettle();
+    await t.tapOnText(find.textRange.ofSubstring('#Gym'));
+    await t.pumpAndSettle();
+    expect(
+      t.widget<TextField>(find.byType(TextField)).controller!.text,
+      '#Gym',
+    );
+    expect(find.text('Sport'), findsOneWidget);
+    expect(find.text('Second'), findsOneWidget);
+    expect(find.text('Other'), findsNothing);
+    expect(find.text('Start'), findsNothing);
+  });
+
   test('Headings, tags and ordinary text remain distinct', () {
     final note = Note.parse(
       'log.md',

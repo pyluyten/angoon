@@ -435,7 +435,15 @@ class _DesktopNotebookState extends State<DesktopNotebook>
         Expanded(
           child: KeyedSubtree(
             key: ObjectKey(note),
-            child: NoteContent(note, onWiki: (target) => follow(note, target)),
+            child: NoteContent(
+              note,
+              onWiki: (target) => follow(note, target),
+              onTag: (tag) {
+                history.clear();
+                search.text = tag;
+                filter(tag);
+              },
+            ),
           ),
         ),
         const Divider(height: 1),

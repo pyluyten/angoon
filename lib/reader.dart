@@ -3,6 +3,7 @@ import 'dart:io';
 import 'editor.dart';
 import 'git_engine.dart';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -166,8 +167,9 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
       body: SafeArea(
         child: NoteContent(
           note,
-          key: ValueKey(note.filename),
+          key: ObjectKey(note),
           onWiki: follow,
+          onTag: (tag) => Navigator.pop(context, tag),
           onEdit: tapToEdit ? edit : null,
         ),
       ),
@@ -175,20 +177,40 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
   );
 }
 
-class NoteContent extends StatelessWidget {
+class NoteContent extends StatefulWidget {
   final Note note;
   final VoidCallback? onEdit;
   final ValueChanged<String> onWiki;
-  const NoteContent(this.note, {super.key, this.onEdit, required this.onWiki});
+  final ValueChanged<String> onTag;
+  const NoteContent(
+    this.note, {
+    super.key,
+    this.onEdit,
+    required this.onWiki,
+    required this.onTag,
+  });
+
+  @override
+  State<NoteContent> createState() => _NoteContentState();
+}
+
+class _NoteContentState extends State<NoteContent> {
+  late final tags = _TagBuilder((tag) => widget.onTag(tag));
+
+  @override
+  void dispose() {
+    tags.dispose();
+    super.dispose();
+  }
 
   Widget selectable(Widget content) => SelectionArea(
-    child: onEdit == null
+    child: widget.onEdit == null
         ? content
         : Semantics(
             onTapHint: 'Edit note',
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: onEdit,
+              onTap: widget.onEdit,
               child: content,
             ),
           ),
@@ -200,7 +222,7 @@ class NoteContent extends StatelessWidget {
     String? href,
   ) async {
     if (href == WikiSyntax.hrefFor(label)) {
-      onWiki(label);
+      widget.onWiki(label);
       return;
     }
     final uri = Uri.tryParse(href ?? '');
@@ -240,9 +262,9 @@ class NoteContent extends StatelessWidget {
             width: double.infinity,
             child: selectable(
               MarkdownBody(
-                data: '# ${note.title}\n\n${note.body}',
+                data: '# ${widget.note.title}\n\n${widget.note.body}',
                 inlineSyntaxes: noteSyntaxes(),
-                builders: {'hashtag': _TagBuilder()},
+                builders: {'hashtag': tags},
                 extensionSet: md.ExtensionSet.gitHubFlavored,
                 onTapLink: (label, href, _) => openLink(context, label, href),
                 imageBuilder: (_, title, alt) => Text(alt ?? title ?? 'Image'),
@@ -296,6 +318,16 @@ class NoteContent extends StatelessWidget {
 }
 
 class _TagBuilder extends MarkdownElementBuilder {
+  _TagBuilder(this.onTag);
+  final ValueChanged<String> onTag;
+  final _taps = <String, TapGestureRecognizer>{};
+
+  void dispose() {
+    for (final tap in _taps.values) {
+      tap.dispose();
+    }
+  }
+
   @override
   Widget visitElementAfterWithContext(
     BuildContext context,
@@ -304,9 +336,14 @@ class _TagBuilder extends MarkdownElementBuilder {
     TextStyle? parentStyle,
   ) {
     final colors = Theme.of(context).colorScheme;
+    final tag = element.textContent;
     return Text.rich(
       TextSpan(
-        text: element.textContent,
+        text: tag,
+        recognizer: _taps.putIfAbsent(
+          tag,
+          () => TapGestureRecognizer()..onTap = () => onTag(tag),
+        ),
         style: (parentStyle ?? const TextStyle()).merge(tagStyle(colors)),
       ),
     );
