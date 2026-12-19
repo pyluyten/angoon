@@ -114,6 +114,31 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
     }
   }
 
+  Future<void> addToAgenda() async {
+    // Bound the intent payload without splitting a Unicode character.
+    String excerpt(String text, int limit) {
+      if (text.length <= limit) return text;
+      final prefix = text.characters.take(limit).toString();
+      return prefix == text ? text : '$prefix…';
+    }
+
+    final body = note.body;
+    try {
+      await const MethodChannel('angoon/agenda')
+          .invokeMethod<void>('addEvent', {
+            'title': excerpt(note.title, 256),
+            'description': excerpt(body.isEmpty ? note.filename : body, 4000),
+          });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      final message = error.code == 'unavailable'
+          ? 'No calendar app available.'
+          : 'Could not open the calendar.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   Future<void> share(bool file) async {
     try {
       await ChannelGitEngine.storage.invokeMethod<void>('share', {
@@ -166,6 +191,9 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
           NoteMenu(
             note: note,
             notebook: notebook.values,
+            onAgenda: Theme.of(context).platform == TargetPlatform.android
+                ? addToAgenda
+                : null,
             onOpen: (source) {
               rememberSource(note);
               setState(() => note = source);

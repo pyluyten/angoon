@@ -1,7 +1,9 @@
 package com.example.angoon
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
+import android.provider.CalendarContract
 import androidx.core.content.FileProvider
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -21,6 +23,23 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, "angoon/agenda").setMethodCallHandler { call, result ->
+            if (call.method != "addEvent") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                .putExtra(CalendarContract.Events.TITLE, call.argument<String>("title"))
+                .putExtra(CalendarContract.Events.DESCRIPTION, call.argument<String>("description"))
+            try {
+                startActivity(intent)
+                result.success(null)
+            } catch (_: ActivityNotFoundException) {
+                result.error("unavailable", "No calendar app available.", null)
+            } catch (_: SecurityException) {
+                result.error("denied", "Could not open the calendar.", null)
+            }
+        }
         val channel = MethodChannel(messenger, "angoon/storage", StandardMethodCodec.INSTANCE,
             messenger.makeBackgroundTaskQueue())
         val profile = applicationContext.noBackupFilesDir
