@@ -269,8 +269,14 @@ class _Versions extends StatefulWidget {
 
 class _VersionsState extends State<_Versions> {
   late final text = MarkdownController(text: widget.draft);
+  final editorFocus = FocusNode();
+  final passage = ValueNotifier<String>('');
+  String source = 'Local';
+
   @override
   void dispose() {
+    editorFocus.dispose();
+    passage.dispose();
     text.dispose();
     super.dispose();
   }
@@ -297,25 +303,14 @@ class _VersionsState extends State<_Versions> {
       );
       if (!mounted || replace != true) return;
     }
-    text.text = value;
+    text.value = TextEditingValue(
+      text: value,
+      selection: const TextSelection.collapsed(offset: 0),
+    );
   }
 
   Widget version(String label, String? value, String? other) {
     final theme = Theme.of(context);
-    final lines = value?.split('\n') ?? [];
-    final comparison = other?.split('\n') ?? [];
-    int start = 0, end = 0;
-    while (start < lines.length &&
-        start < comparison.length &&
-        lines[start] == comparison[start]) {
-      start++;
-    }
-    while (end < lines.length - start &&
-        end < comparison.length - start &&
-        lines[lines.length - 1 - end] ==
-            comparison[comparison.length - 1 - end]) {
-      end++;
-    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -329,37 +324,155 @@ class _VersionsState extends State<_Versions> {
               ),
             ),
             const SizedBox(height: 8),
-            if (value == null)
-              const Text('Missing')
-            else if (value.isEmpty)
-              const Text('Empty file')
-            else
-              SelectableText.rich(
-                TextSpan(
-                  style: const TextStyle(fontFamily: 'monospace'),
-                  children: [
-                    for (var i = 0; i < lines.length; i++)
-                      TextSpan(
-                        text: '${lines[i]}${i == lines.length - 1 ? '' : '\n'}',
-                        style: i >= start && i < lines.length - end
-                            ? TextStyle(
-                                backgroundColor:
-                                    theme.colorScheme.tertiaryContainer,
-                                color: theme.colorScheme.onTertiaryContainer,
-                              )
-                            : null,
-                      ),
-                  ],
-                ),
-              ),
-            if (widget.edit && value != null)
-              TextButton(
-                onPressed: () => useVersion(value),
-                child: const Text('Use as starting point'),
-              ),
+            content(value, other),
           ],
         ),
       ),
+    );
+  }
+
+  Widget content(String? value, String? other) {
+    if (value == null) return const Text('Missing');
+    if (value.isEmpty) return const Text('Empty file');
+    final theme = Theme.of(context);
+    final lines = value.split('\n');
+    final comparison = other?.split('\n') ?? [];
+    int start = 0, end = 0;
+    while (start < lines.length &&
+        start < comparison.length &&
+        lines[start] == comparison[start]) {
+      start++;
+    }
+    while (end < lines.length - start &&
+        end < comparison.length - start &&
+        lines[lines.length - 1 - end] ==
+            comparison[comparison.length - 1 - end]) {
+      end++;
+    }
+    return SelectableText.rich(
+      TextSpan(
+        style: const TextStyle(fontFamily: 'monospace'),
+        children: [
+          for (var i = 0; i < lines.length; i++)
+            TextSpan(
+              text: '${lines[i]}${i == lines.length - 1 ? '' : '\n'}',
+              style: i >= start && i < lines.length - end
+                  ? TextStyle(
+                      backgroundColor: theme.colorScheme.tertiaryContainer,
+                      color: theme.colorScheme.onTertiaryContainer,
+                    )
+                  : null,
+            ),
+        ],
+      ),
+      onSelectionChanged: widget.edit
+          ? (selection, _) {
+              passage.value = selection.isValid
+                  ? selection.textInside(value)
+                  : '';
+            }
+          : null,
+    );
+  }
+
+  void insertSelection(String part) {
+    final selection = text.selection;
+    final start = selection.isValid ? selection.start : text.text.length;
+    final end = selection.isValid ? selection.end : start;
+    text.value = TextEditingValue(
+      text: text.text.replaceRange(start, end, part),
+      selection: TextSelection.collapsed(offset: start + part.length),
+    );
+    editorFocus.requestFocus();
+  }
+
+  Widget sourcePane() {
+    final f = widget.file;
+    final sources = {
+      'Local': f.local!,
+      'Remote': f.remote!,
+      if (f.base != null) 'Base': f.base!,
+    };
+    final value = sources[source]!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SegmentedButton<String>(
+              segments: [
+                for (final name in sources.keys)
+                  ButtonSegment(value: name, label: Text(name)),
+              ],
+              showSelectedIcon: false,
+              selected: {source},
+              onSelectionChanged: (selected) {
+                passage.value = '';
+                setState(() => source = selected.single);
+              },
+            ),
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            key: ValueKey(source),
+            primary: false,
+            padding: const EdgeInsets.all(10),
+            child: content(value, switch (source) {
+              'Local' => f.remote,
+              'Remote' => f.local,
+              _ => f.base,
+            }),
+          ),
+        ),
+        TextFieldTapRegion(
+          child: ValueListenableBuilder<String>(
+            valueListenable: passage,
+            builder: (_, part, _) => part.isEmpty
+                ? TextButton(
+                    onPressed: value.isEmpty ? null : () => useVersion(value),
+                    child: const Text('Use as starting point'),
+                  )
+                : FilledButton.tonalIcon(
+                    icon: const Icon(Icons.content_paste),
+                    label: const Text('Insert selection'),
+                    onPressed: () => insertSelection(part),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget mergeEditor(BuildContext context, BoxConstraints size) {
+    final wide = size.maxWidth >= 760;
+    final showSource = size.maxHeight >= (wide ? 180 : 320);
+    return Flex(
+      direction: wide ? Axis.horizontal : Axis.vertical,
+      children: [
+        if (showSource) ...[
+          Expanded(child: sourcePane()),
+          SizedBox(width: wide ? 16 : 0, height: wide ? 0 : 12),
+        ],
+        Expanded(
+          key: const ValueKey('merge-editor'),
+          child: TextField(
+            controller: text,
+            focusNode: editorFocus,
+            expands: true,
+            minLines: null,
+            maxLines: null,
+            textAlignVertical: TextAlignVertical.top,
+            decoration: const InputDecoration(
+              labelText: 'Markdown result',
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              hintText: 'Type here or choose a starting point.',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -368,45 +481,56 @@ class _VersionsState extends State<_Versions> {
     final f = widget.file;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.edit ? 'Manual merge' : 'Compare versions'),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(14),
-          children: [
-            SelectableText(
-              f.path,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            version('On this device', f.local, f.remote),
-            version('On the server', f.remote, f.local),
-            if (f.base != null) version('Common ancestor', f.base, f.base),
-            if (!widget.edit && widget.draft != null)
-              version('Merge draft', widget.draft, f.local),
-            if (widget.edit) ...[
-              const SizedBox(height: 14),
-              TextField(
-                controller: text,
-                minLines: 5,
-                maxLines: null,
-                decoration: const InputDecoration(
-                  labelText: 'Markdown result',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              ValueListenableBuilder<TextEditingValue>(
+        title: widget.edit
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Manual merge', overflow: TextOverflow.ellipsis),
+                  Text(
+                    f.path,
+                    style: Theme.of(context).textTheme.labelSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              )
+            : const Text('Compare versions'),
+        actions: [
+          if (widget.edit)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ValueListenableBuilder<TextEditingValue>(
                 valueListenable: text,
                 builder: (context, value, _) => FilledButton(
                   onPressed: value.text.isEmpty
                       ? null
-                      : () => Navigator.pop(context, value.text),
+                      : () => Navigator.pop(context, text.text),
                   child: const Text('Accept draft'),
                 ),
               ),
-            ],
-          ],
-        ),
+            ),
+        ],
+      ),
+      body: SafeArea(
+        child: widget.edit
+            ? Padding(
+                padding: const EdgeInsets.all(12),
+                child: LayoutBuilder(builder: mergeEditor),
+              )
+            : ListView(
+                padding: const EdgeInsets.all(14),
+                children: [
+                  SelectableText(
+                    f.path,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  version('On this device', f.local, f.remote),
+                  version('On the server', f.remote, f.local),
+                  if (f.base != null)
+                    version('Common ancestor', f.base, f.base),
+                  if (widget.draft != null)
+                    version('Merge draft', widget.draft, f.local),
+                ],
+              ),
       ),
     );
   }

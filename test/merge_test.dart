@@ -123,6 +123,55 @@ void main() {
     expect(engine.applied!.single.text, 'ensemble');
     expect(engine.applied!.single.side, 'manual');
   });
+  testWidgets(
+    'Merge long notes from both sources without scrolling past them',
+    (t) async {
+      final tail = List.filled(200, 'unchanged').join('\n');
+      final engine = _Engine([
+        ConflictFile(
+          path: 'notes.md',
+          local: 'local\n$tail',
+          remote: 'server\n$tail',
+          supported: true,
+        ),
+      ]);
+      await start(t, engine);
+      await tap(t, 'Merge');
+      final field = find.byType(TextField);
+      final editor = t.widget<TextField>(field).controller!;
+      expect(editor.text, isEmpty);
+      expect(field.hitTestable(), findsOneWidget);
+      expect(find.text('Accept draft'), findsOneWidget);
+      await tap(t, 'Use as starting point');
+      expect(editor.text, 'local\n$tail');
+      await t.binding.setSurfaceSize(const Size(1100, 480));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(field).dx, greaterThan(500));
+      await tap(t, 'Remote');
+      expect(editor.text, 'local\n$tail');
+      editor.selection = const TextSelection.collapsed(offset: 5);
+      await t.longPressAt(
+        t.getTopLeft(find.byType(SelectableText)) + const Offset(14, 8),
+      );
+      await t.pumpAndSettle();
+      await tap(t, 'Insert selection');
+      expect(editor.text, 'localserver\n$tail');
+      await t.enterText(field, 'local + server\n$tail');
+      expect(editor.text, 'local + server\n$tail');
+      await tap(t, 'Accept draft');
+      expect(engine.applied, isNull);
+      await tap(t, 'Merge');
+      expect(
+        t.widget<TextField>(field).controller!.text,
+        'local + server\n$tail',
+      );
+      await tap(t, 'Accept draft');
+      await tap(t, 'Apply');
+      await tap(t, 'Create commit');
+      expect(engine.applied!.single.text, 'local + server\n$tail');
+    },
+  );
+
   testWidgets('Show unsupported conflicts and block merging', (t) async {
     await start(
       t,
