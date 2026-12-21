@@ -12,6 +12,7 @@ import 'repository_actions.dart';
 import 'git_engine.dart';
 import 'note_store.dart';
 import 'note_grid.dart';
+import 'note_graph.dart';
 import 'note_selection.dart';
 import 'list_preferences.dart';
 import 'main_menu.dart';
@@ -155,6 +156,17 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
           drawer: selecting || !ready
               ? null
               : MainMenu(
+                  graph: !snapshot.hasData
+                      ? null
+                      : () async {
+                          final note = await openGraph(
+                            context,
+                            snapshot.requireData,
+                          );
+                          if (mounted && note != null) {
+                            await openNote(note, snapshot.requireData);
+                          }
+                        },
                   preferences: preferences,
                   changed: changed,
                   active: cloned ? books.active ?? legacyBook : localBook,

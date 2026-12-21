@@ -12,6 +12,7 @@ import 'linux_engine.dart';
 import 'note_menu.dart';
 import 'note_store.dart';
 import 'note_grid.dart';
+import 'note_graph.dart';
 import 'note_selection.dart';
 import 'list_preferences.dart';
 import 'main_menu.dart';
@@ -278,6 +279,12 @@ class _DesktopNotebookState extends State<DesktopNotebook>
           drawer: selecting || !showList || loading
               ? null
               : MainMenu(
+                  graph: error != null
+                      ? null
+                      : () async {
+                          final note = await openGraph(context, notes);
+                          if (mounted && note != null) select(note);
+                        },
                   preferences: preferences,
                   changed: changed,
                   active: switch (source) {

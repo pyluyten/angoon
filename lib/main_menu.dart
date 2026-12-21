@@ -130,6 +130,7 @@ class MainMenu extends StatelessWidget {
   const MainMenu({
     super.key,
     required this.books,
+    this.graph,
     required this.active,
     required this.preferences,
     required this.changed,
@@ -144,7 +145,7 @@ class MainMenu extends StatelessWidget {
   final VoidCallback changed;
   final Iterable<String> repositories;
   final ValueChanged<String>? assist, remove;
-  final VoidCallback? clone;
+  final VoidCallback? clone, graph;
 
   @override
   Widget build(BuildContext context) {
@@ -220,6 +221,12 @@ class MainMenu extends StatelessWidget {
                     ? const Icon(Icons.check)
                     : null,
                 onTap: () => choose(entry.value),
+              ),
+            if (graph != null)
+              ListTile(
+                leading: const Icon(Icons.hub_outlined),
+                title: const Text('Graph view'),
+                onTap: () => choose(graph!),
               ),
             if (clone != null)
               ListTile(
