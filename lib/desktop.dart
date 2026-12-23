@@ -1,3 +1,4 @@
+import 'share_menu.dart';
 import 'editor.dart';
 
 import 'dart:io';
@@ -423,10 +424,10 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: loading ? null : () => edit(note),
                 ),
-              IconButton(
-                tooltip: 'Share a copy',
-                icon: const Icon(Icons.share_outlined),
-                onPressed: () => share(note),
+              ShareMenu(
+                note: note,
+                endpoint: preferences.gistUrl,
+                onFile: () => share(note),
               ),
               IconButton(
                 tooltip: 'Copy Markdown',

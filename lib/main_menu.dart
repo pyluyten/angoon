@@ -1,3 +1,5 @@
+import 'share_menu.dart';
+
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
@@ -332,6 +334,21 @@ class MainMenu extends StatelessWidget {
                             value: preferences.excerpts,
                             onChanged: (value) {
                               update(() => preferences.excerpts = value);
+                              changed();
+                            },
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Gist API URL'),
+                            subtitle: Text(preferences.gistUrl),
+                            trailing: const Icon(Icons.edit_outlined),
+                            onTap: () async {
+                              final url = await editGistUrl(
+                                ctx,
+                                preferences.gistUrl,
+                              );
+                              if (!ctx.mounted || url == null) return;
+                              update(() => preferences.gistUrl = url);
                               changed();
                             },
                           ),

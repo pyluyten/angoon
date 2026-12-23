@@ -195,6 +195,9 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await tester.tap(find.byTooltip('Share a copy'));
     await tester.pumpAndSettle();
+    expect(find.text('Share via Gist'), findsOneWidget);
+    await tester.tap(find.text('Share .md file'));
+    await tester.pumpAndSettle();
     expect(sent?.method, 'share');
     expect(sent?.arguments['filename'], 'lemonade.md');
     expect(sent?.arguments['markdown'], contains('honey'));

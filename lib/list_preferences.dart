@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'gist.dart';
 import 'notes.dart';
 import 'theme.dart';
 
@@ -47,6 +48,7 @@ class ListPreferences {
   }
 
   NoteOrder order = NoteOrder.ascending;
+  String gistUrl = defaultGistUrl;
   bool excerpts = true;
   bool grid = false;
   bool rememberView = true;
@@ -62,6 +64,8 @@ class ListPreferences {
               .where((o) => o.name == lines.firstOrNull)
               .firstOrNull ??
           NoteOrder.ascending;
+      gistUrl =
+          gistUri(lines.elementAtOrNull(6) ?? '')?.toString() ?? defaultGistUrl;
       rememberView = lines.elementAtOrNull(4) != 'false';
       grid = rememberView && lines.elementAtOrNull(5) == 'grid';
       excerpts = lines.elementAtOrNull(1) != 'false';
@@ -87,7 +91,7 @@ class ListPreferences {
     if (file == null) return Future.value();
     final data =
         '${order.name}\n$excerpts\n${themeMode.name}\n${accent.name}\n'
-        '$rememberView\n${rememberView && grid ? 'grid' : 'list'}\n';
+        '$rememberView\n${rememberView && grid ? 'grid' : 'list'}\n$gistUrl\n';
     final write = _pending.then((_) async {
       await file.parent.create(recursive: true);
       await file.writeAsString(data, flush: true);

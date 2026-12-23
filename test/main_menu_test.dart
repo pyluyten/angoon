@@ -33,6 +33,7 @@ void main() {
     final settings = ListPreferences();
     await settings.load(dir.path);
     settings.grid = true;
+    settings.gistUrl = 'https://example.org/api/gists';
     settings.order = NoteOrder.recent;
     settings.excerpts = false;
     settings.themeMode = ThemeMode.dark;
@@ -49,6 +50,7 @@ void main() {
     expect(restored.grid, isFalse);
     expect(restored.rememberView, isFalse);
     expect(restored.order, NoteOrder.recent);
+    expect(restored.gistUrl, 'https://example.org/api/gists');
     expect(restored.excerpts, isFalse);
     expect(restored.themeMode, ThemeMode.dark);
     expect(restored.accent, Accent.purple);
@@ -58,6 +60,7 @@ void main() {
     expect(restored.grid, isFalse);
     expect(restored.themeMode, ThemeMode.system);
     expect(restored.accent, Accent.teal);
+    expect(restored.gistUrl, 'https://api.github.com/gists');
     expect(restored.excerpts, isFalse);
   });
 

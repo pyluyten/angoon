@@ -130,8 +130,13 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
     final tag = await Navigator.push<String>(
       context,
       MaterialPageRoute<String>(
-        builder: (_) =>
-            Reader(note, notes: notebook, store: store, onChange: refresh),
+        builder: (_) => Reader(
+          note,
+          gistUrl: preferences.gistUrl,
+          notes: notebook,
+          store: store,
+          onChange: refresh,
+        ),
       ),
     );
     if (mounted && tag != null) setState(() => search.text = tag);

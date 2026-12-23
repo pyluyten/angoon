@@ -1,6 +1,9 @@
+import 'share_menu.dart';
+
 import 'dart:io';
 
 import 'editor.dart';
+import 'gist.dart';
 import 'git_engine.dart';
 
 import 'package:flutter/gestures.dart';
@@ -66,11 +69,13 @@ class Reader extends StatefulWidget {
   final NoteStore? store;
   final VoidCallback? onChange;
   final List<Note> notes;
+  final String gistUrl;
   const Reader(
     this.note, {
     super.key,
     this.store,
     this.onChange,
+    this.gistUrl = defaultGistUrl,
     this.notes = const [],
   });
   @override
@@ -170,17 +175,12 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
         title: Text(note.filename),
         actions: [
           if (Platform.isAndroid || Platform.isWindows)
-            PopupMenuButton<bool>(
-              tooltip: 'Share a copy',
-              icon: const Icon(Icons.share_outlined),
-              onSelected: share,
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: false,
-                  child: Text(Platform.isWindows ? 'Copy text' : 'Share text'),
-                ),
-                PopupMenuItem(value: true, child: Text('Share .md file')),
-              ],
+            ShareMenu(
+              note: note,
+              endpoint: widget.gistUrl,
+              onText: () => share(false),
+              onFile: () => share(true),
+              copyText: Platform.isWindows,
             ),
           if (widget.store != null && !tapToEdit)
             IconButton(
