@@ -20,9 +20,13 @@ bool markdownShortcut(
   bool alt = false,
 }) {
   final tab = key == LogicalKeyboardKey.tab && !alt;
+  final up = key == LogicalKeyboardKey.arrowUp;
+  final vertical = up || key == LogicalKeyboardKey.arrowDown;
   final left = key == LogicalKeyboardKey.arrowLeft;
   if (!tab &&
-      !(alt && !shift && (left || key == LogicalKeyboardKey.arrowRight))) {
+      !(alt &&
+          !shift &&
+          (vertical || left || key == LogicalKeyboardKey.arrowRight))) {
     return false;
   }
   final caret = editor.selection.extentOffset;
@@ -88,8 +92,82 @@ bool markdownShortcut(
     editor.toggleFold(TextRange(start: from, end: end));
     return true;
   }
+  // Swap complete blocks, leaving the separating whitespace and final
+  // newline in place. Keep the selection relative to the moved item.
+  void swap(int a, int aLast, int b, int bLast, {bool numbered = false}) {
+    int endOf(int i) =>
+        starts[i] + lines[i].length - (lines[i].endsWith('\r') ? 1 : 0);
+    final end = endOf(bLast);
+    final gap = source.substring(endOf(aLast), starts[b]);
+    var first = source.substring(starts[a], endOf(aLast));
+    var second = source.substring(starts[b], end);
+    var prefixDelta = 0;
+    if (numbered) {
+      final number = RegExp(r'^\s*\d+(?=[.)])');
+      final x = number.firstMatch(first)?[0];
+      final y = number.firstMatch(second)?[0];
+      if (x != null && y != null) {
+        first = y + first.substring(x.length);
+        second = x + second.substring(y.length);
+        prefixDelta = up ? x.length - y.length : y.length - x.length;
+      }
+    }
+    final destination = starts[a] + (up ? 0 : second.length + gap.length);
+    int move(int pos) =>
+        destination +
+        (pos - start + prefixDelta).clamp(0, (up ? second : first).length);
+    final selection = editor.selection;
+    editor.value = TextEditingValue(
+      text: source.replaceRange(starts[a], end, second + gap + first),
+      selection: selection.copyWith(
+        baseOffset: move(selection.baseOffset),
+        extentOffset: move(selection.extentOffset),
+      ),
+    );
+  }
+
   final item = _item.firstMatch(line);
   if (item != null && !tab) {
+    if (vertical) {
+      int indent(int i) => lines[i].length - lines[i].trimLeft().length;
+      final depth = indent(row);
+      bool blank(int i) => lines[i].trim().isEmpty;
+      bool sibling(int i) =>
+          i >= 0 &&
+          i < lines.length &&
+          !code[i] &&
+          indent(i) == depth &&
+          _item.hasMatch(lines[i]);
+      int lastLine(int i) {
+        var last = i;
+        for (var n = i + 1; n < lines.length; n++) {
+          if (blank(n)) continue;
+          if (indent(n) <= depth) break;
+          last = n;
+        }
+        return last;
+      }
+
+      final end = lastLine(row);
+      if (up) {
+        var previous = row - 1;
+        while (previous >= 0 && (blank(previous) || indent(previous) > depth)) {
+          previous--;
+        }
+        if (sibling(previous)) {
+          swap(previous, lastLine(previous), row, end, numbered: true);
+        }
+      } else {
+        var next = end + 1;
+        while (next < lines.length && blank(next)) {
+          next++;
+        }
+        if (sibling(next)) {
+          swap(row, end, next, lastLine(next), numbered: true);
+        }
+      }
+      return true;
+    }
     final state = item[2] == null
         ? 0
         : item[2] == ' '
@@ -130,6 +208,13 @@ bool markdownShortcut(
       !rows[separator]!.cells.every(_rule.hasMatch) ||
       rows[first]!.cells.length != rows[separator]!.cells.length) {
     return false;
+  }
+  if (vertical) {
+    final upper = up ? row - 1 : row;
+    if (upper > separator && upper < last) {
+      swap(upper, upper, upper + 1, upper + 1);
+    }
+    return true;
   }
   final count = rows.values.map((r) => r.cells.length).reduce(math.max);
   for (final entry in rows.entries) {

@@ -19,6 +19,67 @@ void main() {
     return c;
   }
 
+  const up = LogicalKeyboardKey.arrowUp;
+  const down = LogicalKeyboardKey.arrowDown;
+
+  test('Move a list subtree, but never cross its parent or a paragraph', () {
+    const original =
+        'Title\n- first\n  - child\n  - second\n- [x] last\n  details\nEnd';
+    final c = at(original, 'first');
+    markdownShortcut(c, up, alt: true);
+    expect(c.text, original);
+    markdownShortcut(c, down, alt: true);
+    expect(
+      c.text,
+      'Title\n- [x] last\n  details\n- first\n  - child\n  - second\nEnd',
+    );
+    expect(c.selection.extentOffset, c.text.indexOf('first'));
+    markdownShortcut(c, up, alt: true);
+    expect(c.text, original);
+    c.selection = TextSelection.collapsed(offset: c.text.indexOf('child'));
+    markdownShortcut(c, up, alt: true);
+    expect(c.text, original);
+    markdownShortcut(c, down, alt: true);
+    expect(c.text, contains('  - second\n  - child\n- [x] last'));
+    final moved = c.text;
+    markdownShortcut(c, down, alt: true);
+    expect(c.text, moved);
+  });
+
+  test('Preserve numbering, blank lines, CRLF and caret across moves', () {
+    const original = '9. short\r\n\r\n10. longer';
+    final c = at(original, 'longer');
+    markdownShortcut(c, up, alt: true);
+    expect(c.text, '9. longer\r\n\r\n10. short');
+    expect(c.selection.extentOffset, 3);
+    markdownShortcut(c, down, alt: true);
+    expect(c.text, original);
+    expect(c.selection.extentOffset, original.indexOf('longer'));
+  });
+
+  test('Move only table data, retaining cell selection and spacing', () {
+    const original = 'A | B\r\n---|---\r\na | first\r\nlong|second';
+    final c = at(original, 'first');
+    c.selection = TextSelection(
+      baseOffset: original.indexOf('first'),
+      extentOffset: original.indexOf('first') + 5,
+    );
+    markdownShortcut(c, up, alt: true);
+    expect(c.text, original);
+    markdownShortcut(c, down, alt: true);
+    expect(c.text, 'A | B\r\n---|---\r\nlong|second\r\na | first');
+    expect(c.selection.textInside(c.text), 'first');
+    markdownShortcut(c, down, alt: true);
+    markdownShortcut(c, up, alt: true);
+    expect(c.text, original);
+    for (final offset in [0, original.indexOf('---')]) {
+      c.selection = TextSelection.collapsed(offset: offset);
+      markdownShortcut(c, down, alt: true);
+      expect(c.text, original);
+    }
+    expect(markdownShortcut(c, up), isFalse);
+  });
+
   test('Navigate, align, swap and extend a CRLF table', () {
     final c = at('Intro\r\nA | Long\r\n:-- | --:\r\n1 | a\\|b\r\nEnd', 'A');
     String selected() => c.selection.textInside(c.text);
