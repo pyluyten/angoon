@@ -62,6 +62,28 @@ Future<SyncStatus> applyMerge({
   choices: choices,
 );
 
+Future<NoteHistory> noteHistory({
+  required String root,
+  required String path,
+  String? cursor,
+}) => RustLib.instance.api.crateApiGitNoteHistory(
+  root: root,
+  path: path,
+  cursor: cursor,
+);
+
+Future<RevisionContent> noteRevision({
+  required String root,
+  required String path,
+  String? id,
+  required String working,
+}) => RustLib.instance.api.crateApiGitNoteRevision(
+  root: root,
+  path: path,
+  id: id,
+  working: working,
+);
+
 class ConflictFile {
   final String path;
   final String? base;
@@ -190,6 +212,80 @@ class MergePlan {
           remoteId == other.remoteId &&
           conflicts == other.conflicts &&
           incoming == other.incoming;
+}
+
+class NoteHistory {
+  final String head;
+  final bool dirty;
+  final List<NoteRevision> revisions;
+  final String? next;
+
+  const NoteHistory({
+    required this.head,
+    required this.dirty,
+    required this.revisions,
+    this.next,
+  });
+
+  @override
+  int get hashCode =>
+      head.hashCode ^ dirty.hashCode ^ revisions.hashCode ^ next.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NoteHistory &&
+          runtimeType == other.runtimeType &&
+          head == other.head &&
+          dirty == other.dirty &&
+          revisions == other.revisions &&
+          next == other.next;
+}
+
+class NoteRevision {
+  final String id;
+  final String author;
+  final PlatformInt64 seconds;
+  final String summary;
+
+  const NoteRevision({
+    required this.id,
+    required this.author,
+    required this.seconds,
+    required this.summary,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ author.hashCode ^ seconds.hashCode ^ summary.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NoteRevision &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          author == other.author &&
+          seconds == other.seconds &&
+          summary == other.summary;
+}
+
+class RevisionContent {
+  final String markdown;
+  final List<String> lines;
+
+  const RevisionContent({required this.markdown, required this.lines});
+
+  @override
+  int get hashCode => markdown.hashCode ^ lines.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RevisionContent &&
+          runtimeType == other.runtimeType &&
+          markdown == other.markdown &&
+          lines == other.lines;
 }
 
 enum SyncAction { inspect, fetch, commit, go }

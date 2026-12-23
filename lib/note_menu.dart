@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'notes.dart';
 import 'wiki_links.dart';
 
-enum _NoteAction { backlinks, agenda }
+enum _NoteAction { backlinks, history, agenda }
 
 class NoteMenu extends StatelessWidget {
   const NoteMenu({
@@ -11,12 +11,14 @@ class NoteMenu extends StatelessWidget {
     required this.note,
     required this.notebook,
     required this.onOpen,
+    this.onHistory,
     this.onAgenda,
   });
 
   final Note note;
   final Iterable<Note> notebook;
   final ValueChanged<Note> onOpen;
+  final VoidCallback? onHistory;
   final VoidCallback? onAgenda;
 
   Future<void> showBacklinks(BuildContext context) async {
@@ -71,6 +73,7 @@ class NoteMenu extends StatelessWidget {
     icon: const Icon(Icons.more_vert),
     onSelected: (action) => switch (action) {
       _NoteAction.backlinks => showBacklinks(context),
+      _NoteAction.history => onHistory?.call(),
       _NoteAction.agenda => onAgenda?.call(),
     },
     itemBuilder: (_) => [
@@ -80,6 +83,17 @@ class NoteMenu extends StatelessWidget {
           children: [Icon(Icons.link), SizedBox(width: 12), Text('Backlinks')],
         ),
       ),
+      if (onHistory != null)
+        const PopupMenuItem(
+          value: _NoteAction.history,
+          child: Row(
+            children: [
+              Icon(Icons.history),
+              SizedBox(width: 12),
+              Text('History'),
+            ],
+          ),
+        ),
       if (onAgenda != null)
         const PopupMenuItem(
           value: _NoteAction.agenda,

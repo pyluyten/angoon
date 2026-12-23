@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 982765406;
+  int get rustContentHash => 33480210;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -97,6 +97,19 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<Identity> crateApiGitGenerateIdentity();
+
+  Future<NoteHistory> crateApiGitNoteHistory({
+    required String root,
+    required String path,
+    String? cursor,
+  });
+
+  Future<RevisionContent> crateApiGitNoteRevision({
+    required String root,
+    required String path,
+    String? id,
+    required String working,
+  });
 
   Future<MergePlan> crateApiGitPreviewMerge({required String root});
 
@@ -227,6 +240,80 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "generate_identity", argNames: []);
 
   @override
+  Future<NoteHistory> crateApiGitNoteHistory({
+    required String root,
+    required String path,
+    String? cursor,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(root, serializer);
+          sse_encode_String(path, serializer);
+          sse_encode_opt_String(cursor, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_note_history,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGitNoteHistoryConstMeta,
+        argValues: [root, path, cursor],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGitNoteHistoryConstMeta => const TaskConstMeta(
+    debugName: "note_history",
+    argNames: ["root", "path", "cursor"],
+  );
+
+  @override
+  Future<RevisionContent> crateApiGitNoteRevision({
+    required String root,
+    required String path,
+    String? id,
+    required String working,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(root, serializer);
+          sse_encode_String(path, serializer);
+          sse_encode_opt_String(id, serializer);
+          sse_encode_String(working, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_revision_content,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiGitNoteRevisionConstMeta,
+        argValues: [root, path, id, working],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiGitNoteRevisionConstMeta => const TaskConstMeta(
+    debugName: "note_revision",
+    argNames: ["root", "path", "id", "working"],
+  );
+
+  @override
   Future<MergePlan> crateApiGitPreviewMerge({required String root}) {
     return handler.executeNormal(
       NormalTask(
@@ -236,7 +323,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 6,
             port: port_,
           );
         },
@@ -274,7 +361,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 7,
             port: port_,
           );
         },
@@ -358,6 +445,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeI64(raw);
+  }
+
+  @protected
   Identity dco_decode_identity(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -385,6 +478,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<MergeChoice> dco_decode_list_merge_choice(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_merge_choice).toList();
+  }
+
+  @protected
+  List<NoteRevision> dco_decode_list_note_revision(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_note_revision).toList();
   }
 
   @protected
@@ -428,6 +527,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  NoteHistory dco_decode_note_history(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return NoteHistory(
+      head: dco_decode_String(arr[0]),
+      dirty: dco_decode_bool(arr[1]),
+      revisions: dco_decode_list_note_revision(arr[2]),
+      next: dco_decode_opt_String(arr[3]),
+    );
+  }
+
+  @protected
+  NoteRevision dco_decode_note_revision(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return NoteRevision(
+      id: dco_decode_String(arr[0]),
+      author: dco_decode_String(arr[1]),
+      seconds: dco_decode_i_64(arr[2]),
+      summary: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
   String? dco_decode_opt_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_String(raw);
@@ -443,6 +570,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  RevisionContent dco_decode_revision_content(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return RevisionContent(
+      markdown: dco_decode_String(arr[0]),
+      lines: dco_decode_list_String(arr[1]),
+    );
   }
 
   @protected
@@ -542,6 +681,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
   Identity sse_decode_identity(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_publicLine = sse_decode_String(deserializer);
@@ -588,6 +733,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<NoteRevision> sse_decode_list_note_revision(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <NoteRevision>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_note_revision(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -628,6 +787,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  NoteHistory sse_decode_note_history(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_head = sse_decode_String(deserializer);
+    var var_dirty = sse_decode_bool(deserializer);
+    var var_revisions = sse_decode_list_note_revision(deserializer);
+    var var_next = sse_decode_opt_String(deserializer);
+    return NoteHistory(
+      head: var_head,
+      dirty: var_dirty,
+      revisions: var_revisions,
+      next: var_next,
+    );
+  }
+
+  @protected
+  NoteRevision sse_decode_note_revision(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_author = sse_decode_String(deserializer);
+    var var_seconds = sse_decode_i_64(deserializer);
+    var var_summary = sse_decode_String(deserializer);
+    return NoteRevision(
+      id: var_id,
+      author: var_author,
+      seconds: var_seconds,
+      summary: var_summary,
+    );
+  }
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -660,6 +849,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     } else {
       return null;
     }
+  }
+
+  @protected
+  RevisionContent sse_decode_revision_content(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_markdown = sse_decode_String(deserializer);
+    var var_lines = sse_decode_list_String(deserializer);
+    return RevisionContent(markdown: var_markdown, lines: var_lines);
   }
 
   @protected
@@ -758,6 +955,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
   void sse_encode_identity(Identity self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.publicLine, serializer);
@@ -794,6 +997,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_merge_choice(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_note_revision(
+    List<NoteRevision> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_note_revision(item, serializer);
     }
   }
 
@@ -838,6 +1053,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_note_history(NoteHistory self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.head, serializer);
+    sse_encode_bool(self.dirty, serializer);
+    sse_encode_list_note_revision(self.revisions, serializer);
+    sse_encode_opt_String(self.next, serializer);
+  }
+
+  @protected
+  void sse_encode_note_revision(NoteRevision self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.author, serializer);
+    sse_encode_i_64(self.seconds, serializer);
+    sse_encode_String(self.summary, serializer);
+  }
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -868,6 +1101,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (self != null) {
       sse_encode_box_autoadd_u_32(self, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_revision_content(
+    RevisionContent self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.markdown, serializer);
+    sse_encode_list_String(self.lines, serializer);
   }
 
   @protected

@@ -46,6 +46,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_i_32(dynamic raw);
 
   @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
   Identity dco_decode_identity(dynamic raw);
 
   @protected
@@ -56,6 +59,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<MergeChoice> dco_decode_list_merge_choice(dynamic raw);
+
+  @protected
+  List<NoteRevision> dco_decode_list_note_revision(dynamic raw);
 
   @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
@@ -70,6 +76,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MergePlan dco_decode_merge_plan(dynamic raw);
 
   @protected
+  NoteHistory dco_decode_note_history(dynamic raw);
+
+  @protected
+  NoteRevision dco_decode_note_revision(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -77,6 +89,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  RevisionContent dco_decode_revision_content(dynamic raw);
 
   @protected
   SyncAction dco_decode_sync_action(dynamic raw);
@@ -115,6 +130,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
   Identity sse_decode_identity(SseDeserializer deserializer);
 
   @protected
@@ -129,6 +147,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MergeChoice> sse_decode_list_merge_choice(SseDeserializer deserializer);
 
   @protected
+  List<NoteRevision> sse_decode_list_note_revision(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
@@ -141,6 +164,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MergePlan sse_decode_merge_plan(SseDeserializer deserializer);
 
   @protected
+  NoteHistory sse_decode_note_history(SseDeserializer deserializer);
+
+  @protected
+  NoteRevision sse_decode_note_revision(SseDeserializer deserializer);
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -150,6 +179,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  RevisionContent sse_decode_revision_content(SseDeserializer deserializer);
 
   @protected
   SyncAction sse_decode_sync_action(SseDeserializer deserializer);
@@ -194,6 +226,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
   void sse_encode_identity(Identity self, SseSerializer serializer);
 
   @protected
@@ -208,6 +243,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_merge_choice(
     List<MergeChoice> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_note_revision(
+    List<NoteRevision> self,
     SseSerializer serializer,
   );
 
@@ -227,6 +268,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_merge_plan(MergePlan self, SseSerializer serializer);
 
   @protected
+  void sse_encode_note_history(NoteHistory self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_note_revision(NoteRevision self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -237,6 +284,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_revision_content(
+    RevisionContent self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_sync_action(SyncAction self, SseSerializer serializer);

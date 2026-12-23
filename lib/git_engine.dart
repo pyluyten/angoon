@@ -71,10 +71,7 @@ class AndroidGitEngine extends ChannelGitEngine {
     String? approved,
   }) async {
     if (approved == null) {
-      await ChannelGitEngine.storage.invokeMethod<void>(
-        'prepareClone',
-        _scope,
-      );
+      await ChannelGitEngine.storage.invokeMethod<void>('prepareClone', _scope);
     }
     return super.clone(address, branch, approved: approved);
   }
@@ -112,7 +109,38 @@ abstract interface class MergeEngine {
   );
 }
 
-abstract class NativeGitEngine implements GitEngine, SyncEngine, MergeEngine {
+abstract interface class HistoryEngine {
+  Future<rust.NoteHistory> historyPage(String path, {String? cursor});
+  Future<rust.RevisionContent> revision(
+    String path, {
+    String? id,
+    String working = '',
+  });
+}
+
+abstract class NativeGitEngine
+    implements GitEngine, SyncEngine, MergeEngine, HistoryEngine {
+  @override
+  Future<rust.NoteHistory> historyPage(String path, {String? cursor}) async {
+    await _native;
+    return rust.noteHistory(root: await root, path: path, cursor: cursor);
+  }
+
+  @override
+  Future<rust.RevisionContent> revision(
+    String path, {
+    String? id,
+    String working = '',
+  }) async {
+    await _native;
+    return rust.noteRevision(
+      root: await root,
+      path: path,
+      id: id,
+      working: working,
+    );
+  }
+
   @override
   Future<rust.MergePlan> preview() async {
     await _native;

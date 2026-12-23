@@ -132,6 +132,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
       MaterialPageRoute<String>(
         builder: (_) => Reader(
           note,
+          historyEngine: cloned ? books.current : null,
           gistUrl: preferences.gistUrl,
           gistStore: preferences.gistStore,
           notes: notebook,

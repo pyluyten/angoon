@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'markdown_syntax.dart';
+import 'note_history.dart';
 import 'note_menu.dart';
 import 'note_store.dart';
 import 'notes.dart';
@@ -70,6 +71,7 @@ class Reader extends StatefulWidget {
   final NoteStore? store;
   final VoidCallback? onChange;
   final List<Note> notes;
+  final HistoryEngine? historyEngine;
   final String gistUrl;
   final GistStore? gistStore;
   const Reader(
@@ -77,6 +79,7 @@ class Reader extends StatefulWidget {
     super.key,
     this.store,
     this.onChange,
+    this.historyEngine,
     this.gistUrl = defaultGistUrl,
     this.gistStore,
     this.notes = const [],
@@ -195,6 +198,20 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
           NoteMenu(
             note: note,
             notebook: notebook.values,
+            onHistory: widget.historyEngine == null || widget.store == null
+                ? null
+                : () async {
+                    final restored = await showNoteHistory(
+                      context,
+                      widget.historyEngine!,
+                      widget.store!,
+                      note,
+                    );
+                    if (!mounted || restored == null) return;
+                    notebook[restored.filename] = restored;
+                    setState(() => note = restored);
+                    widget.onChange?.call();
+                  },
             onAgenda: Theme.of(context).platform == TargetPlatform.android
                 ? addToAgenda
                 : null,

@@ -10,6 +10,7 @@ import 'clone_page.dart';
 import 'repositories.dart';
 import 'repository_actions.dart';
 import 'linux_engine.dart';
+import 'note_history.dart';
 import 'note_menu.dart';
 import 'note_store.dart';
 import 'note_grid.dart';
@@ -441,6 +442,17 @@ class _DesktopNotebookState extends State<DesktopNotebook>
               NoteMenu(
                 note: note,
                 notebook: notes,
+                onHistory: source == _Source.clone && !loading && store != null
+                    ? () async {
+                        final restored = await showNoteHistory(
+                          context,
+                          books.current,
+                          store!,
+                          note,
+                        );
+                        if (mounted && restored != null) await load();
+                      }
+                    : null,
                 onOpen: (source) {
                   rememberSource(note);
                   select(source, linked: true);

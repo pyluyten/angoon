@@ -130,8 +130,8 @@ pub fn clone_notes(
                 return Err(git2::Error::from_str("SSH authentication failed"));
             }
             attempted = true;
-            let pem =
-                std::str::from_utf8(&secret).map_err(|_| git2::Error::from_str("Could not read key"))?;
+            let pem = std::str::from_utf8(&secret)
+                .map_err(|_| git2::Error::from_str("Could not read key"))?;
             Cred::ssh_key_from_memory(user.unwrap_or("git"), None, pem, None)
         });
         let mut fetch = FetchOptions::new();
@@ -237,4 +237,42 @@ pub fn apply_merge(
     let root = Path::new(&root);
     crate::sync::run(root, SyncAction::Fetch, &secret, "", &[])?;
     crate::merge::apply(root, &branch, &local_id, &remote_id, choices)
+}
+
+pub struct NoteRevision {
+    pub id: String,
+    pub author: String,
+    pub seconds: i64,
+    pub summary: String,
+}
+
+pub struct NoteHistory {
+    pub head: String,
+    pub dirty: bool,
+    pub revisions: Vec<NoteRevision>,
+    pub next: Option<String>,
+}
+
+pub struct RevisionContent {
+    pub markdown: String,
+    pub lines: Vec<String>,
+}
+
+pub fn note_history(root: String, path: String, cursor: Option<String>) -> Result<NoteHistory> {
+    let _guard = GIT
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Git engine unavailable"))?;
+    crate::history::history(Path::new(&root), Path::new(&path), cursor)
+}
+
+pub fn note_revision(
+    root: String,
+    path: String,
+    id: Option<String>,
+    working: String,
+) -> Result<RevisionContent> {
+    let _guard = GIT
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Git engine unavailable"))?;
+    crate::history::revision(Path::new(&root), Path::new(&path), id, working)
 }
