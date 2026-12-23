@@ -467,6 +467,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
             key: ObjectKey(note),
             child: NoteContent(
               note,
+              directory: store?.directory ?? folder,
               onWiki: (target) => follow(note, target),
               onTag: (tag) {
                 history.clear();

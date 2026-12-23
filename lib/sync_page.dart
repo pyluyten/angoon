@@ -197,7 +197,7 @@ class _SyncPageState extends State<SyncPage> {
                       ),
                     if (s.blocked)
                       const Text(
-                        'Check the repository. Angoon can only commit added, modified or deleted Markdown notes without conflicts. If a file is marked deleted in Git but still exists in the notes folder, remove it in Angoon or restore it in Git first.',
+                        'Check the repository. Angoon can only commit added, modified or deleted Markdown notes and PNG files in image/ without conflicts. If a file is marked deleted in Git but still exists in the notes folder, remove it in Angoon or restore it in Git first.',
                       ),
                     if (!s.blocked && s.changes.isNotEmpty) ...[
                       TextField(

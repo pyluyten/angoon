@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'insert_image.dart';
+import 'note_images.dart';
 import 'markdown_controller.dart';
 import 'markdown_shortcuts.dart';
 import 'note_store.dart';
@@ -140,6 +143,91 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
     );
     if (before != text.text) scheduleSave(text.text);
     return handled ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  bool pasting = false;
+
+  Future<void> paste({Uint8List? inserted, EditableTextState? toolbar}) async {
+    if (pasting || closing) return;
+    pasting = true;
+    final before = text.value;
+    toolbar?.hideToolbar();
+    try {
+      final png = await clipboardImage(inserted);
+      if (!mounted || closing || text.text != before.text) return;
+      if (png == null && toolbar != null) {
+        if (toolbar.mounted) {
+          await toolbar.pasteText(SelectionChangedCause.toolbar);
+        }
+        return;
+      }
+      final String? replacement;
+      if (png == null) {
+        replacement = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+      } else {
+        replacement = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => InsertImageDialog(
+            NoteImages(widget.store.directory),
+            saved.filename,
+            png,
+          ),
+        );
+      }
+      if (!mounted ||
+          closing ||
+          replacement == null ||
+          text.text != before.text) {
+        return;
+      }
+      final range = before.selection.isValid
+          ? before.selection
+          : TextSelection.collapsed(offset: before.text.length);
+      text.value = TextEditingValue(
+        text: before.text.replaceRange(range.start, range.end, replacement),
+        selection: TextSelection.collapsed(
+          offset: range.start + replacement.length,
+        ),
+      );
+      focus.requestFocus();
+      scheduleSave(text.text);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is FormatException
+                  ? e.message
+                  : 'Could not paste this clipboard content.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      pasting = false;
+    }
+  }
+
+  Widget contextMenu(BuildContext context, EditableTextState state) {
+    final items = [...state.contextMenuButtonItems];
+    final index = items.indexWhere(
+      (item) => item.kind == ContextMenuButtonKind.paste,
+    );
+    final button = ContextMenuButtonItem(
+      kind: ContextMenuButtonKind.paste,
+      onPressed: () => paste(toolbar: state),
+    );
+    // Flutter may omit Paste when the clipboard has an image but no text.
+    if (index < 0) {
+      items.add(button);
+    } else {
+      items[index] = button;
+    }
+    return AdaptiveTextSelectionToolbar.buttonItems(
+      anchors: state.contextMenuAnchors,
+      buttonItems: items,
+    );
   }
 
   Timer? pending;
@@ -282,26 +370,49 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 780),
-                  child: TextField(
-                    controller: text,
-                    focusNode: focus,
-                    autofocus: true,
-                    expands: true,
-                    minLines: null,
-                    maxLines: null,
-                    textAlignVertical: TextAlignVertical.top,
-                    keyboardType: TextInputType.multiline,
-                    textCapitalization: TextCapitalization.sentences,
-                    smartQuotesType: SmartQuotesType.disabled,
-                    smartDashesType: SmartDashesType.disabled,
-                    style: Theme.of(context).textTheme.bodyLarge
-                        ?.copyWith(height: 1.55),
-                    decoration: const InputDecoration(
-                      contentPadding: EdgeInsets.all(20),
-                      border: InputBorder.none,
-                      hintText: 'Write your note in Markdown…',
+                  child: Actions(
+                    actions: {
+                      PasteTextIntent: CallbackAction<PasteTextIntent>(
+                        onInvoke: (_) => paste(),
+                      ),
+                    },
+                    child: TextField(
+                      contextMenuBuilder: contextMenu,
+                      contentInsertionConfiguration: Platform.isAndroid
+                          ? ContentInsertionConfiguration(
+                              allowedMimeTypes: const [
+                                'image/png',
+                                'image/jpeg',
+                                'image/webp',
+                                'image/gif',
+                              ],
+                              onContentInserted: (content) {
+                                if (content.data != null) {
+                                  paste(inserted: content.data);
+                                }
+                              },
+                            )
+                          : null,
+                      controller: text,
+                      focusNode: focus,
+                      autofocus: true,
+                      expands: true,
+                      minLines: null,
+                      maxLines: null,
+                      textAlignVertical: TextAlignVertical.top,
+                      keyboardType: TextInputType.multiline,
+                      textCapitalization: TextCapitalization.sentences,
+                      smartQuotesType: SmartQuotesType.disabled,
+                      smartDashesType: SmartDashesType.disabled,
+                      style: Theme.of(context).textTheme.bodyLarge
+                          ?.copyWith(height: 1.55),
+                      decoration: const InputDecoration(
+                        contentPadding: EdgeInsets.all(20),
+                        border: InputBorder.none,
+                        hintText: 'Write your note in Markdown…',
+                      ),
+                      onChanged: scheduleSave,
                     ),
-                    onChanged: scheduleSave,
                   ),
                 ),
               ),

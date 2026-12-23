@@ -270,6 +270,7 @@ class _HistoryState extends State<_HistoryPage> {
                 : preview
                 ? NoteContent(
                     Note.parse(path, data.markdown),
+                    directory: widget.store.directory,
                     key: ValueKey(index),
                     onWiki: (_) {},
                     onTag: (_) {},

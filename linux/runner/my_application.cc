@@ -23,7 +23,33 @@ static void remove_copy(gpointer data) {
   g_free(path);
 }
 
+static void clipboard_image(GtkClipboard*, GdkPixbuf* image, gpointer data) {
+  g_autoptr(FlMethodCall) call = FL_METHOD_CALL(data);
+  if (!image) {
+    fl_method_call_respond_success(call, nullptr, nullptr);
+    return;
+  }
+  g_autofree gchar* bytes = nullptr;
+  gsize size = 0;
+  if (static_cast<gint64>(gdk_pixbuf_get_width(image)) *
+          gdk_pixbuf_get_height(image) > 24000000 ||
+      !gdk_pixbuf_save_to_buffer(image, &bytes, &size, "png", nullptr,
+                                 "compression", "2", nullptr) ||
+      size > 32 * 1024 * 1024) {
+    fl_method_call_respond_error(call, "clipboard", "Cannot read image", nullptr, nullptr);
+    return;
+  }
+  g_autoptr(FlValue) result = fl_value_new_uint8_list(
+      reinterpret_cast<const guint8*>(bytes), size);
+  fl_method_call_respond_success(call, result, nullptr);
+}
+
 static void share_note(FlMethodChannel*, FlMethodCall* call, gpointer data) {
+  if (g_strcmp0(fl_method_call_get_name(call), "clipboardImage") == 0) {
+    gtk_clipboard_request_image(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD),
+                                clipboard_image, g_object_ref(call));
+    return;
+  }
   if (g_strcmp0(fl_method_call_get_name(call), "share") != 0) {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;

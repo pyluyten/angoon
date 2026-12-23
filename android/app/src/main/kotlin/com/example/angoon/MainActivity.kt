@@ -2,6 +2,8 @@ package com.example.angoon
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipboardManager
+import java.io.ByteArrayOutputStream
 import android.content.Intent
 import android.provider.CalendarContract
 import androidx.core.content.FileProvider
@@ -52,6 +54,7 @@ class MainActivity : FlutterActivity() {
                     if (id == null) "angoon.ssh.v1" else "angoon.ssh.v1.$id")
                 val gist = IdentityVault(AtomicFile(File(profile, "gist.bin")), "angoon.gist.v1")
                 when (call.method) {
+                    "clipboardImage" -> result.success(clipboardImage())
                     "gistForget" -> {
                         gist.forget()
                         result.success(null)
@@ -109,10 +112,32 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             } catch (_: Exception) {
-                if (call.method == "share") result.error("share", "Could not share this note.", null)
+                if (call.method == "clipboardImage") result.error("clipboard", "Cannot read image.", null)
+                else if (call.method == "share") result.error("share", "Could not share this note.", null)
                 else if (call.method.startsWith("gist")) result.error("gist", "Token storage unavailable.", null)
                 else result.error("vault", "Could not access the SSH key. The existing key is unchanged.", null)
             }
+        }
+    }
+
+    // Called on the storage channel's background queue, only on Paste.
+    private fun clipboardImage(): ByteArray? {
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = clipboard.primaryClip ?: return null
+        if (clip.itemCount == 0) return null
+        val uri = clip.getItemAt(0).uri ?: return null
+        if (uri.scheme != "content" || !(clip.description.hasMimeType("image/*") ||
+                contentResolver.getType(uri)?.startsWith("image/") == true)) return null
+        return requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(16384)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(output.size() + count <= 32 * 1024 * 1024)
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
         }
     }
 

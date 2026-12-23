@@ -81,7 +81,10 @@ pub(crate) fn status(repo: &Repository) -> Result<SyncStatus> {
                 .symlink_metadata()
                 .is_ok_and(|m| m.is_file())
         };
-        blocked |= kind == "!" || !path.to_lowercase().ends_with(".md") || !regular;
+        let image = path.strip_prefix("image/").is_some_and(|name| {
+            !name.contains('/') && !name.starts_with('.') && name.to_lowercase().ends_with(".png")
+        });
+        blocked |= kind == "!" || !(path.to_lowercase().ends_with(".md") || image) || !regular;
         changes.push(format!("{kind} {path}"));
     }
     let counts = repo
@@ -236,6 +239,23 @@ mod tests {
             .unwrap();
         drop(tree);
         (root, repo)
+    }
+
+    #[test]
+    fn commits_note_and_png_but_rejects_other_files() {
+        let (root, repo) = repository();
+        repo.index().unwrap().write().unwrap();
+        let dir = root.path().join("notes/image");
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("dog.png"), [137, 80, 78, 71, 0]).unwrap();
+        fs::write(root.path().join("notes/mail.md"), "![dog](image/dog.png)").unwrap();
+        let inspected = status(&repo).unwrap();
+        assert!(!inspected.blocked);
+        assert_eq!(inspected.changes.len(), 2);
+        let done = run(root.path(), SyncAction::Commit, &[], "Image", &inspected.changes).unwrap();
+        assert!(done.changes.is_empty());
+        fs::write(dir.join("other.txt"), "not a note").unwrap();
+        assert!(status(&repo).unwrap().blocked);
     }
 
     #[test]

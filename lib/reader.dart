@@ -16,6 +16,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'markdown_syntax.dart';
 import 'note_history.dart';
+import 'note_images.dart';
+import 'note_image_view.dart';
 import 'note_menu.dart';
 import 'note_store.dart';
 import 'notes.dart';
@@ -225,6 +227,7 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
       body: SafeArea(
         child: NoteContent(
           note,
+          directory: widget.store?.directory,
           key: ObjectKey(note),
           onWiki: follow,
           onTag: (tag) => Navigator.pop(context, tag),
@@ -236,6 +239,7 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
 }
 
 class NoteContent extends StatefulWidget {
+  final Directory? directory;
   final Note note;
   final VoidCallback? onEdit;
   final ValueChanged<String> onWiki;
@@ -244,6 +248,7 @@ class NoteContent extends StatefulWidget {
     this.note, {
     super.key,
     this.onEdit,
+    this.directory,
     required this.onWiki,
     required this.onTag,
   });
@@ -325,7 +330,19 @@ class _NoteContentState extends State<NoteContent> {
                 builders: {'hashtag': tags},
                 extensionSet: md.ExtensionSet.gitHubFlavored,
                 onTapLink: (label, href, _) => openLink(context, label, href),
-                imageBuilder: (_, title, alt) => Text(alt ?? title ?? 'Image'),
+                imageBuilder: (uri, title, alt) {
+                  final label = alt ?? title ?? 'Image';
+                  final directory = widget.directory;
+                  if (directory == null || uri.hasScheme || uri.hasAuthority) {
+                    return Text(label);
+                  }
+                  return NoteImage(
+                    NoteImages(directory),
+                    widget.note.filename,
+                    uri,
+                    label,
+                  );
+                },
                 checkboxBuilder: (checked) => Icon(
                   checked ? Icons.check_box : Icons.check_box_outline_blank,
                   color: colors.primary,

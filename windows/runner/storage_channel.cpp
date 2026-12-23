@@ -456,6 +456,65 @@ std::optional<std::string> RepositoryId(const EncodableMap* arguments,
   return *id;
 }
 
+// Prefer the registered PNG format to retain transparency. Windows can
+// synthesize CF_BITMAP from DIB clipboard formats used by screenshots.
+void ClipboardImage(MethodResult* result) {
+  const UINT png = RegisterClipboardFormatW(L"PNG");
+  if (!IsClipboardFormatAvailable(png) && !IsClipboardFormatAvailable(CF_BITMAP)) {
+    result->Success();
+    return;
+  }
+  if (!OpenClipboard(nullptr)) {
+    result->Error("clipboard", "Clipboard busy");
+    return;
+  }
+  std::vector<uint8_t> bytes;
+  if (HANDLE data = GetClipboardData(png)) {
+    const SIZE_T size = GlobalSize(data);
+    if (size && size <= 32 * 1024 * 1024) {
+      if (auto* ptr = static_cast<const uint8_t*>(GlobalLock(data))) {
+        bytes.assign(ptr, ptr + size);
+        GlobalUnlock(data);
+      }
+    }
+  }
+  if (!bytes.empty()) {
+    CloseClipboard();
+    result->Success(EncodableValue(std::move(bytes)));
+    return;
+  }
+  auto bitmap = static_cast<HBITMAP>(GetClipboardData(CF_BITMAP));
+  BITMAP info{};
+  if (bitmap && GetObjectW(bitmap, sizeof(info), &info) &&
+      info.bmWidth > 0 && info.bmHeight > 0 &&
+      static_cast<int64_t>(info.bmWidth) * info.bmHeight <= 24000000) {
+    BITMAPINFO format{};
+    format.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    format.bmiHeader.biWidth = info.bmWidth;
+    format.bmiHeader.biHeight = -info.bmHeight;
+    format.bmiHeader.biPlanes = 1;
+    format.bmiHeader.biBitCount = 32;
+    bytes.resize(static_cast<size_t>(info.bmWidth) * info.bmHeight * 4);
+    HDC dc = GetDC(nullptr);
+    if (!dc || GetDIBits(dc, bitmap, 0, static_cast<UINT>(info.bmHeight),
+                         bytes.data(), &format, DIB_RGB_COLORS) != info.bmHeight) {
+      bytes.clear();
+    }
+    if (dc) ReleaseDC(nullptr, dc);
+  }
+  CloseClipboard();
+  if (bytes.empty()) {
+    result->Error("clipboard", "Cannot read image");
+    return;
+  }
+  for (size_t i = 3; i < bytes.size(); i += 4) bytes[i] = 255;
+  EncodableMap image;
+  image[EncodableValue("width")] = EncodableValue(static_cast<int>(info.bmWidth));
+  image[EncodableValue("height")] = EncodableValue(static_cast<int>(info.bmHeight));
+  image[EncodableValue("pixels")] = EncodableValue(std::move(bytes));
+  result->Success(EncodableValue(std::move(image)));
+}
+
 void HandleMethodCall(
     const flutter::MethodCall<EncodableValue>& call,
     std::unique_ptr<MethodResult> result) {
@@ -471,6 +530,10 @@ void HandleMethodCall(
   const auto repository = RepositoryId(arguments, &error);
   if (!repository) {
     result->Error("storage", error);
+    return;
+  }
+  if (call.method_name() == "clipboardImage") {
+    ClipboardImage(result.get());
     return;
   }
   if (call.method_name() == "share") {
