@@ -19,6 +19,33 @@ void main() {
     return c;
   }
 
+  test(
+    'Tab completes a separator from the header and starts the first row',
+    () {
+      final c = at('| nouveua | tableau\n|-', '|-');
+      c.selection = TextSelection.collapsed(offset: c.text.length);
+      expect(markdownShortcut(c, tab), isTrue);
+      expect(
+        c.text,
+        '| nouveua | tableau |\n| ------- | ------- |\n|         |         |',
+      );
+      expect(c.selection.extentOffset, c.text.lastIndexOf('\n') + 3);
+      expect(c.selection.isCollapsed, isTrue);
+    },
+  );
+
+  test('Complete only valid partial rules and retain existing data', () {
+    final c = at('A | B | C\n| :- | -:\n1 | 2 | 3', '-:');
+    expect(markdownShortcut(c, tab), isTrue);
+    expect(c.text, contains('| :--- | ---: | --- |'));
+    expect(c.selection.textInside(c.text), '1');
+    for (final separator in ['|', '|- text', '|-|-|-']) {
+      final invalid = at('| A | B\n$separator', '\n');
+      invalid.selection = TextSelection.collapsed(offset: invalid.text.length);
+      expect(markdownShortcut(invalid, tab), isFalse);
+    }
+  });
+
   const up = LogicalKeyboardKey.arrowUp;
   const down = LogicalKeyboardKey.arrowDown;
 

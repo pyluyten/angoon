@@ -204,11 +204,18 @@ bool markdownShortcut(
     last++;
   }
   final separator = first + 1;
-  if (last == first ||
-      !rows[separator]!.cells.every(_rule.hasMatch) ||
-      rows[first]!.cells.length != rows[separator]!.cells.length) {
-    return false;
-  }
+  if (last == first) return false;
+  final rules = rows[separator]!.cells;
+  if (!rules.every(_rule.hasMatch)) return false;
+  // Tab on a partial separator such as "|-" infers the remaining columns.
+  final headerWidth = rows[first]!.cells.length;
+  final completing =
+      tab &&
+      !shift &&
+      row == separator &&
+      line.trimLeft().startsWith('|') &&
+      rules.length < headerWidth;
+  if (!completing && rules.length != headerWidth) return false;
   if (vertical) {
     final upper = up ? row - 1 : row;
     if (upper > separator && upper < last) {
