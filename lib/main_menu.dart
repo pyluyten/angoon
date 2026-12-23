@@ -352,6 +352,17 @@ class MainMenu extends StatelessWidget {
                               changed();
                             },
                           ),
+                          if (preferences.gistStore case final store?)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Gist access token'),
+                              trailing: const Icon(Icons.key_outlined),
+                              onTap: () => manageGistToken(
+                                ctx,
+                                preferences.gistUrl,
+                                store,
+                              ),
+                            ),
                         ],
                       ),
                       actions: [

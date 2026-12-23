@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'editor.dart';
 import 'gist.dart';
+import 'gist_store.dart';
 import 'git_engine.dart';
 
 import 'package:flutter/gestures.dart';
@@ -70,12 +71,14 @@ class Reader extends StatefulWidget {
   final VoidCallback? onChange;
   final List<Note> notes;
   final String gistUrl;
+  final GistStore? gistStore;
   const Reader(
     this.note, {
     super.key,
     this.store,
     this.onChange,
     this.gistUrl = defaultGistUrl,
+    this.gistStore,
     this.notes = const [],
   });
   @override
@@ -178,6 +181,7 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
             ShareMenu(
               note: note,
               endpoint: widget.gistUrl,
+              store: widget.gistStore,
               onText: () => share(false),
               onFile: () => share(true),
               copyText: Platform.isWindows,

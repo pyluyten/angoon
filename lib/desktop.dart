@@ -427,6 +427,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
               ShareMenu(
                 note: note,
                 endpoint: preferences.gistUrl,
+                store: preferences.gistStore,
                 onFile: () => share(note),
               ),
               IconButton(

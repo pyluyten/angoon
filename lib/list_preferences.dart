@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import 'gist.dart';
+import 'gist_store.dart';
 import 'notes.dart';
 import 'theme.dart';
 
@@ -48,6 +49,7 @@ class ListPreferences {
   }
 
   NoteOrder order = NoteOrder.ascending;
+  GistStore? gistStore;
   String gistUrl = defaultGistUrl;
   bool excerpts = true;
   bool grid = false;
@@ -56,6 +58,10 @@ class ListPreferences {
   Future<void> _pending = Future.value();
 
   Future<void> load(String profile) async {
+    if (!Platform.isLinux ||
+        Platform.environment['ANGOON_SESSION_KEY'] != '1') {
+      gistStore = GistStore(profile);
+    }
     final file = _file = File('$profile/list-settings');
     try {
       final lines = await file.readAsLines();

@@ -48,8 +48,28 @@ class MainActivity : FlutterActivity() {
                 val id = call.argument<String>("repository")
                 require(id == null || id.matches(Regex("[A-Za-z0-9_-]{1,128}")))
                 val root = if (id == null) profile else File(profile, "repositories/$id")
-                val vault = IdentityVault(AtomicFile(File(root, "identity.bin")), id)
+                val vault = IdentityVault(AtomicFile(File(root, "identity.bin")),
+                    if (id == null) "angoon.ssh.v1" else "angoon.ssh.v1.$id")
+                val gist = IdentityVault(AtomicFile(File(profile, "gist.bin")), "angoon.gist.v1")
                 when (call.method) {
+                    "gistForget" -> {
+                        gist.forget()
+                        result.success(null)
+                    }
+                    "gistRead" -> {
+                        if (gist.publicLine() == null) result.success(null)
+                        else {
+                            val bytes = gist.unlock()
+                            try { result.success(bytes) } finally { bytes.fill(0) }
+                        }
+                    }
+                    "gistSave" -> {
+                        val bytes = requireNotNull(call.argument<ByteArray>("secret"))
+                        try {
+                            gist.create("Angoon Gist", bytes, replace = true)
+                            result.success(null)
+                        } finally { bytes.fill(0) }
+                    }
                     "prepareClone" -> {
                         AngoonDocumentsProvider.prepareClone(root)
                         result.success(null)
@@ -90,6 +110,7 @@ class MainActivity : FlutterActivity() {
                 }
             } catch (_: Exception) {
                 if (call.method == "share") result.error("share", "Could not share this note.", null)
+                else if (call.method.startsWith("gist")) result.error("gist", "Token storage unavailable.", null)
                 else result.error("vault", "Could not access the SSH key. The existing key is unchanged.", null)
             }
         }
@@ -115,8 +136,7 @@ class MainActivity : FlutterActivity() {
     }
 }
 
-private class IdentityVault(private val file: AtomicFile, id: String?) {
-    private val alias = if (id == null) "angoon.ssh.v1" else "angoon.ssh.v1.$id"
+private class IdentityVault(private val file: AtomicFile, private val alias: String) {
     private val algorithm = "AES/GCM/NoPadding"
 
     fun publicLine(): String? {
@@ -125,8 +145,8 @@ private class IdentityVault(private val file: AtomicFile, id: String?) {
     }
 
     // Public line, newline, 12-byte IV, authenticated ciphertext.
-    fun create(publicLine: String, secret: ByteArray) {
-        check(this.publicLine() == null)
+    fun create(publicLine: String, secret: ByteArray, replace: Boolean = false) {
+        check(replace || this.publicLine() == null)
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         generator.init(KeyGenParameterSpec.Builder(alias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -134,7 +154,8 @@ private class IdentityVault(private val file: AtomicFile, id: String?) {
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .build())
         val cipher = Cipher.getInstance(algorithm)
-        cipher.init(Cipher.ENCRYPT_MODE, generator.generateKey())
+        val existing = if (replace) keyStore().getKey(alias, null) as? SecretKey else null
+        cipher.init(Cipher.ENCRYPT_MODE, existing ?: generator.generateKey())
         val header = (publicLine + "\n").toByteArray()
         cipher.updateAAD(header)
         check(cipher.iv.size == 12)
@@ -149,8 +170,16 @@ private class IdentityVault(private val file: AtomicFile, id: String?) {
         }
     }
 
+    private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+    fun forget() {
+        keyStore().deleteEntry(alias)
+        file.delete()
+        check(publicLine() == null)
+    }
+
     fun unlock(): ByteArray {
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val store = keyStore()
         val bytes = file.readFully()
         val offset = bytes.indexOf(10.toByte()) + 1
         require(offset > 0 && bytes.size > offset + 12)

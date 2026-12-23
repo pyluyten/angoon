@@ -138,7 +138,7 @@ bool ReadBinaryFile(const std::filesystem::path& path,
 
 bool WriteAtomic(const std::filesystem::path& destination,
                  const std::vector<uint8_t>& data,
-                 std::string* error) {
+                 std::string* error, bool replace = false) {
   std::filesystem::path temporary = destination;
   temporary += L".tmp.";
   temporary += std::to_wstring(GetCurrentProcessId());
@@ -176,7 +176,8 @@ bool WriteAtomic(const std::filesystem::path& destination,
   CloseHandle(file);
 
   if (success &&
-      MoveFileExW(temporary.c_str(), destination.c_str(), MOVEFILE_WRITE_THROUGH)) {
+      MoveFileExW(temporary.c_str(), destination.c_str(), MOVEFILE_WRITE_THROUGH |
+                  (replace ? MOVEFILE_REPLACE_EXISTING : 0))) {
     return true;
   }
   if (success) {
@@ -226,7 +227,7 @@ bool Protect(const std::string& public_line,
                     reinterpret_cast<BYTE*>(
                         const_cast<char*>(public_line.data()))};
   DATA_BLOB output{};
-  if (!CryptProtectData(&input, L"Angoon SSH identity", &entropy, nullptr,
+  if (!CryptProtectData(&input, L"Angoon local secret", &entropy, nullptr,
                         nullptr, CRYPTPROTECT_UI_FORBIDDEN, &output)) {
     *error = Win32Error("Le chiffrement DPAPI de la clé SSH a échoué",
                         GetLastError());
@@ -511,6 +512,48 @@ void HandleMethodCall(
   const auto path = IdentityFile(*repository, &error);
   if (!path) {
     result->Error("storage", error);
+    return;
+  }
+
+  const auto& method = call.method_name();
+  if (method == "gistSave" || method == "gistRead" || method == "gistForget") {
+    const auto file = path->parent_path() / L"gist.bin";
+    constexpr char purpose[] = "angoon.gist.v1";
+    if (method == "gistForget") {
+      if (!DeleteFileW(file.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) {
+        result->Error("gist", "Could not delete token.");
+        return;
+      }
+      result->Success();
+      return;
+    }
+    std::vector<uint8_t> data;
+    if (method == "gistSave") {
+      const auto* value = Argument(arguments, "secret");
+      const auto* bytes = value ? std::get_if<std::vector<uint8_t>>(value) : nullptr;
+      if (!bytes || !Protect(purpose, *bytes, &data, &error) ||
+          !WriteAtomic(file, data, &error, true)) {
+        result->Error("gist", "Could not save token.");
+        return;
+      }
+      result->Success();
+      return;
+    }
+    bool exists = false;
+    std::vector<uint8_t> clear;
+    if (!ReadBinaryFile(file, &data, &exists, &error) ||
+        (exists && !Unprotect(purpose, data.data(), data.size(), &clear, &error))) {
+      result->Error("gist", "Could not read token.");
+      return;
+    }
+    if (!exists) {
+      result->Success();
+      return;
+    }
+    EncodableValue response(std::move(clear));
+    result->Success(response);
+    auto& bytes = std::get<std::vector<uint8_t>>(response);
+    SecureZeroMemory(bytes.data(), bytes.size());
     return;
   }
 

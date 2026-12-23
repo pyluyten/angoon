@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'gist.dart';
+import 'gist_store.dart';
 import 'notes.dart';
 
 enum _Share { text, file, gist }
@@ -14,9 +15,11 @@ class ShareMenu extends StatelessWidget {
     required this.note,
     required this.endpoint,
     required this.onFile,
+    this.store,
     this.onText,
     this.copyText = false,
   });
+  final GistStore? store;
   final Note note;
   final String endpoint;
   final VoidCallback onFile;
@@ -46,7 +49,7 @@ class ShareMenu extends StatelessWidget {
           showDialog<void>(
             context: context,
             barrierDismissible: false,
-            builder: (_) => _GistDialog(note, endpoint),
+            builder: (_) => _GistDialog(note, endpoint, store),
           );
       }
     },
@@ -97,7 +100,8 @@ Future<String?> editGistUrl(BuildContext context, String current) async {
 }
 
 class _GistDialog extends StatefulWidget {
-  const _GistDialog(this.note, this.endpoint);
+  const _GistDialog(this.note, this.endpoint, this.store);
+  final GistStore? store;
   final Note note;
   final String endpoint;
 
@@ -110,6 +114,31 @@ class _GistDialogState extends State<_GistDialog> {
   bool busy = false;
   String? error;
   Uri? link;
+  bool remember = false;
+  String? saved;
+  bool loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.store != null) loadToken();
+  }
+
+  Future<void> loadToken() async {
+    loading = true;
+    String? value;
+    try {
+      value = await widget.store!.read(widget.endpoint);
+    } catch (_) {
+      // A locked or unavailable keyring must not prevent one-time sharing.
+    }
+    if (mounted) {
+      setState(() {
+        saved = value;
+        loading = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -118,13 +147,21 @@ class _GistDialogState extends State<_GistDialog> {
   }
 
   Future<void> publish() async {
-    if (busy || token.text.trim().isEmpty) return;
+    final value = saved ?? token.text.trim();
+    if (busy || loading || value.isEmpty) return;
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      link = await createGist(widget.endpoint, widget.note, token.text);
+      link = await createGist(widget.endpoint, widget.note, value);
+      if (remember && saved == null) {
+        try {
+          await widget.store!.save(widget.endpoint, value);
+        } catch (_) {
+          error = 'Gist created, but the token could not be saved.';
+        }
+      }
     } on HttpException catch (e) {
       error = e.message;
     } catch (_) {
@@ -145,7 +182,13 @@ class _GistDialogState extends State<_GistDialog> {
       scrollable: true,
       title: Text(link == null ? 'Share via Gist' : 'Gist created'),
       content: link != null
-          ? SelectableText(link.toString())
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SelectableText(link.toString()),
+                if (error != null) Text(error!),
+              ],
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -165,19 +208,46 @@ class _GistDialogState extends State<_GistDialog> {
                     color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
-                TextField(
-                  controller: token,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enabled: !busy,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Access token',
-                    helperText: 'Requires Gists write access. Not saved.',
-                    helperMaxLines: 2,
+                if (loading)
+                  const LinearProgressIndicator()
+                else if (saved != null)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Using saved token'),
+                    trailing: TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => setState(() => saved = null),
+                      child: const Text('Change'),
+                    ),
+                  )
+                else ...[
+                  TextField(
+                    controller: token,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    enabled: !busy,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'Access token',
+                      helperText: 'Requires Gists write access.',
+                      helperMaxLines: 2,
+                    ),
                   ),
-                ),
+                  if (widget.store != null)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Remember token'),
+                      subtitle: const Text(
+                        'Replace any saved Gist token on this device after sharing.',
+                      ),
+                      value: remember,
+                      onChanged: busy
+                          ? null
+                          : (value) => setState(() => remember = value!),
+                    ),
+                ],
                 if (error != null)
                   Text(
                     error!,
@@ -194,7 +264,10 @@ class _GistDialogState extends State<_GistDialog> {
         ),
         if (link == null)
           FilledButton(
-            onPressed: busy || token.text.trim().isEmpty ? null : publish,
+            onPressed:
+                busy || loading || (saved == null && token.text.trim().isEmpty)
+                ? null
+                : publish,
             child: Text(busy ? 'Creating…' : 'Create Gist'),
           )
         else
@@ -205,6 +278,118 @@ class _GistDialogState extends State<_GistDialog> {
             },
             child: const Text('Copy link'),
           ),
+      ],
+    ),
+  );
+}
+
+Future<void> manageGistToken(
+  BuildContext context,
+  String endpoint,
+  GistStore store,
+) => showDialog<void>(
+  context: context,
+  barrierDismissible: false,
+  builder: (_) => _TokenSettings(endpoint, store),
+);
+
+class _TokenSettings extends StatefulWidget {
+  const _TokenSettings(this.endpoint, this.store);
+  final String endpoint;
+  final GistStore store;
+  @override
+  State<_TokenSettings> createState() => _TokenSettingsState();
+}
+
+class _TokenSettingsState extends State<_TokenSettings> {
+  final token = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    token.dispose();
+    super.dispose();
+  }
+
+  Future<void> change({required bool forget}) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      if (forget) {
+        await widget.store.forget();
+      } else {
+        await widget.store.save(widget.endpoint, token.text);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            forget
+                ? 'Gist token forgotten.'
+                : 'Gist token saved on this device.',
+          ),
+        ),
+      );
+      Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          error = forget
+              ? 'No token found or secure storage unavailable.'
+              : 'Could not save token. Check secure storage.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy,
+    child: AlertDialog(
+      title: const Text('Gist access token'),
+      scrollable: true,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(widget.endpoint),
+          const SizedBox(height: 12),
+          const Text(
+            'Only one token is stored on this device. Saving replaces the previous token. Forget removes it even if the API URL has changed.',
+          ),
+          TextField(
+            controller: token,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            enabled: !busy,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(labelText: 'Access token'),
+          ),
+          if (error != null)
+            Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => change(forget: true),
+          child: const Text('Forget token'),
+        ),
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: busy || token.text.trim().isEmpty
+              ? null
+              : () => change(forget: false),
+          child: const Text('Remember token'),
+        ),
       ],
     ),
   );

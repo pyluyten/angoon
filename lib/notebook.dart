@@ -133,6 +133,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
         builder: (_) => Reader(
           note,
           gistUrl: preferences.gistUrl,
+          gistStore: preferences.gistStore,
           notes: notebook,
           store: store,
           onChange: refresh,
