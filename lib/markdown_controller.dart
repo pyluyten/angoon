@@ -5,7 +5,72 @@ import 'theme.dart';
 
 /// Style the source only. All offsets, including IME ranges, stay in UTF-16.
 class MarkdownController extends TextEditingController {
+  static bool desktop(BuildContext context) =>
+      switch (Theme.of(context).platform) {
+        TargetPlatform.linux ||
+        TargetPlatform.windows ||
+        TargetPlatform.macOS => true,
+        _ => false,
+      };
+
   MarkdownController({super.text});
+
+  final _folds = <TextRange>[];
+
+  void toggleFold(TextRange range) {
+    if (!_folds.remove(range)) {
+      _folds.removeWhere(
+        (fold) => fold.start >= range.start && fold.end <= range.end,
+      );
+      _folds.add(range);
+      _folds.sort((a, b) => a.start.compareTo(b.start));
+    }
+    notifyListeners();
+  }
+
+  @override
+  set value(TextEditingValue next) {
+    if (_folds.isNotEmpty) {
+      final old = text;
+      final delta = next.text.length - old.length;
+      final updated = <TextRange>[];
+      for (final fold in _folds) {
+        var range = fold;
+        if (next.text != old) {
+          if (next.text.endsWith(old.substring(fold.start))) {
+            range = TextRange(start: fold.start + delta, end: fold.end + delta);
+          } else if (!next.text.startsWith(old.substring(0, fold.end))) {
+            continue;
+          }
+        }
+        // Reveal hidden text before the caret or a selection can edit it.
+        final selection = next.selection;
+        if (selection.end > range.start && selection.start < range.end) {
+          continue;
+        }
+        updated.add(range);
+      }
+      _folds
+        ..clear()
+        ..addAll(updated);
+    }
+    super.value = next;
+  }
+
+  // The controller, clipboard, undo history and storage keep the original text.
+  // Match UTF-16 offsets even when the body contains surrogate pairs.
+  String get _display {
+    if (_folds.isEmpty) return text;
+    final result = StringBuffer();
+    var start = 0;
+    for (final fold in _folds) {
+      result.write(text.substring(start, fold.start));
+      result.write('…');
+      result.write('\u200b' * (fold.end - fold.start - 1));
+      start = fold.end;
+    }
+    return (result..write(text.substring(start))).toString();
+  }
 
   @override
   TextSpan buildTextSpan({
@@ -19,12 +84,15 @@ class MarkdownController extends TextEditingController {
     return _Highlight(
       Theme.of(context).colorScheme,
       composing,
-    ).build(text, style);
+      desktop(context),
+    ).build(_display, style);
   }
 }
 
 class _Highlight {
-  _Highlight(this.colors, this.composing);
+  _Highlight(this.colors, this.composing, this.desktop);
+  final bool desktop;
+  bool tableRow = false;
   final ColorScheme colors;
   final TextRange composing;
   final spans = <TextSpan>[];
@@ -75,6 +143,9 @@ class _Highlight {
 
   void add(String s, [TextStyle? style]) {
     if (s.isEmpty) return;
+    if (tableRow) {
+      style = (style ?? const TextStyle()).copyWith(fontFamily: 'monospace');
+    }
     final start = (composing.start - offset).clamp(0, s.length);
     final end = (composing.end - offset).clamp(0, s.length);
     offset += s.length;
@@ -137,6 +208,10 @@ class _Highlight {
     for (var i = 0; i < lines.length; i++) {
       if (i > 0) add('\n');
       final line = lines[i];
+      tableRow =
+          desktop &&
+          line.trimLeft().startsWith('|') &&
+          line.trimRight().endsWith('|');
       final next = i + 1 < lines.length ? lines[i + 1] : '';
       final delimiter = _fence.firstMatch(line);
       indented =

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'markdown_controller.dart';
+import 'markdown_shortcuts.dart';
 import 'note_store.dart';
 import 'notes.dart';
 
@@ -119,6 +120,28 @@ class NoteEditor extends StatefulWidget {
 class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
   late Note saved = widget.note;
   late final text = MarkdownController(text: saved.markdown);
+  late final focus = FocusNode(onKeyEvent: handleKey);
+
+  KeyEventResult handleKey(FocusNode node, KeyEvent event) {
+    if (!MarkdownController.desktop(context)) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    if (closing ||
+        event is KeyUpEvent ||
+        keys.isControlPressed ||
+        keys.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    final before = text.text;
+    final handled = markdownShortcut(
+      text,
+      event.logicalKey,
+      shift: keys.isShiftPressed,
+      alt: keys.isAltPressed,
+    );
+    if (before != text.text) scheduleSave(text.text);
+    return handled ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
   Timer? pending;
   bool saving = false, closing = false;
   String? error;
@@ -145,6 +168,7 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     pending?.cancel();
+    focus.dispose();
     text.dispose();
     super.dispose();
   }
@@ -260,6 +284,7 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
                   constraints: const BoxConstraints(maxWidth: 780),
                   child: TextField(
                     controller: text,
+                    focusNode: focus,
                     autofocus: true,
                     expands: true,
                     minLines: null,
