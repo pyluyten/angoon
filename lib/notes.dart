@@ -30,8 +30,10 @@ class Note {
     this.modified = 0,
   ]);
 
+  static final headingPattern = RegExp(r'^\s*#[ \t]+([^\r\n]+)');
+
   factory Note.parse(String filename, String markdown, {int modified = 0}) {
-    final heading = RegExp(r'^\s*#[ \t]+([^\r\n]+)').firstMatch(markdown);
+    final heading = headingPattern.firstMatch(markdown);
     if (heading != null) {
       return Note(
         filename,

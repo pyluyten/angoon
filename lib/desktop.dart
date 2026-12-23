@@ -356,7 +356,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
     return Column(
       children: [
         if (selecting)
-          selectionBar(store!, source == _Source.clone, () {
+          selectionBar(store!, notes, source == _Source.clone, () {
             reading = false;
             load();
           })

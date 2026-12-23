@@ -21,8 +21,9 @@ class WikiSyntax extends md.InlineSyntax {
 
 // A space separates Markdown heading markers from their text. A tag has
 // no space after # and must start a word, not a URL fragment or another #.
-const tagPattern =
-    r'''(?<![^\s(\[{"'«“,:;])#[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*(?:-[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*)*''';
+const tagWord =
+    r'''#[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*(?:-[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*)*''';
+const tagPattern = r'''(?<![^\s(\[{"'«“,:;])''' + tagWord;
 final tagToken = RegExp(tagPattern, unicode: true);
 
 class TagSyntax extends md.InlineSyntax {

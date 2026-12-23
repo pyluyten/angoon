@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'note_store.dart';
 import 'notes.dart';
+import 'tag_edit.dart';
 
 mixin NoteSelection<T extends StatefulWidget> on State<T> {
   final _marked = <String, Note>{};
@@ -17,7 +18,12 @@ mixin NoteSelection<T extends StatefulWidget> on State<T> {
 
   void cancelSelection() => setState(_marked.clear);
 
-  Widget selectionBar(NoteStore store, bool git, VoidCallback reload) {
+  Widget selectionBar(
+    NoteStore store,
+    List<Note> notebook,
+    bool git,
+    VoidCallback reload,
+  ) {
     final colors = Theme.of(context).colorScheme;
     return PopScope(
       canPop: false,
@@ -38,6 +44,25 @@ mixin NoteSelection<T extends StatefulWidget> on State<T> {
                 '${_marked.length} selected',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+            ),
+            IconButton(
+              tooltip: 'Tags',
+              icon: const Icon(Icons.label_outline),
+              onPressed: () async {
+                final result = await showDialog<String>(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (_) =>
+                      _EditTags(store, notebook, _marked.values.toList()),
+                );
+                if (!mounted || result == null) return;
+                cancelSelection();
+                reload();
+                if (context.mounted && result.isNotEmpty) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(result)));
+                }
+              },
             ),
             IconButton(
               tooltip: 'Delete selected notes',
@@ -141,4 +166,122 @@ class _DeleteNotesState extends State<_DeleteNotes> {
       ),
     );
   }
+}
+
+class _EditTags extends StatefulWidget {
+  const _EditTags(this.store, this.notebook, this.selected);
+  final NoteStore store;
+  final List<Note> notebook;
+  final List<Note> selected;
+
+  @override
+  State<_EditTags> createState() => _EditTagsState();
+}
+
+class _EditTagsState extends State<_EditTags> {
+  late final tags = {for (final note in widget.notebook) ...note.tags}.toList()
+    ..sort();
+  final counts = <String, int>{};
+  final changes = <String, bool>{};
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final note in widget.selected) {
+      for (final tag in note.tags) {
+        counts[tag] = (counts[tag] ?? 0) + 1;
+      }
+    }
+  }
+
+  Future<void> apply() async {
+    if (busy) return;
+    setState(() => busy = true);
+    var saved = 0;
+    for (final note in widget.selected) {
+      try {
+        final updated = editTags(note, changes);
+        if (updated == note.markdown) continue;
+        await widget.store.save(note, updated);
+        saved++;
+      } catch (_) {
+        if (mounted) {
+          Navigator.pop(
+            context,
+            'Could not update ${note.filename}. Notes saved before stopping: $saved.',
+          );
+        }
+        return;
+      }
+    }
+    if (mounted) Navigator.pop(context, '');
+  }
+
+  Widget option(String tag) {
+    final count = counts[tag] ?? 0;
+    final total = widget.selected.length;
+    final mixed = count > 0 && count < total;
+    final initial = mixed ? null : count == total;
+    final value = changes[tag] ?? initial;
+    return CheckboxListTile(
+      title: Text(tag),
+      subtitle: mixed
+          ? Text(switch (value) {
+              null => '$count of $total notes',
+              true => 'Add to all',
+              false => 'Remove from all',
+            })
+          : null,
+      value: value,
+      tristate: mixed,
+      controlAffinity: ListTileControlAffinity.leading,
+      onChanged: busy
+          ? null
+          : (_) => setState(() {
+              // Mixed -> all -> none -> unchanged.
+              final next = value != true;
+              if (next == initial || (mixed && value == false)) {
+                changes.remove(tag);
+              } else {
+                changes[tag] = next;
+              }
+            }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope<String>(
+    canPop: !busy,
+    child: AlertDialog(
+      title: const Text('Tags'),
+      contentPadding: const EdgeInsets.only(top: 12),
+      content: tags.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                'No tags in this notebook yet. Type a tag like #ideas in a note first.',
+              ),
+            )
+          : SizedBox(
+              width: 380,
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: tags.length,
+                itemBuilder: (_, i) => option(tags[i]),
+              ),
+            ),
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: Text(tags.isEmpty ? 'Close' : 'Cancel'),
+        ),
+        if (tags.isNotEmpty)
+          FilledButton(
+            onPressed: busy || changes.isEmpty ? null : apply,
+            child: Text(busy ? 'Saving…' : 'Apply'),
+          ),
+      ],
+    ),
+  );
 }

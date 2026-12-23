@@ -214,7 +214,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
             child: Column(
               children: [
                 if (selecting)
-                  selectionBar(store!, cloned, refresh)
+                  selectionBar(store!, snapshot.requireData, cloned, refresh)
                 else
                   NoteToolbar(
                     search: search,
