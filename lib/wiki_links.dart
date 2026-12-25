@@ -67,3 +67,22 @@ List<Note> backlinks(Iterable<Note> notebook, Note current) {
         note,
   ];
 }
+
+/// Only insert a target if following the link would open the selected file.
+String? wikiLinkFor(Iterable<Note> notebook, Note selected) {
+  for (final name in [
+    selected.title,
+    _wikiName(selected.filename),
+    selected.filename,
+  ]) {
+    if (name.contains(RegExp(r'[\[\]\r\n]'))) continue;
+    try {
+      if (resolveWikiLink(notebook, name)?.filename == selected.filename) {
+        return '[[$name]]';
+      }
+    } on FormatException {
+      // An ambiguous title may still have an unambiguous file path.
+    }
+  }
+  return null;
+}

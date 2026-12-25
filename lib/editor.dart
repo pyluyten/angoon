@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'insert_image.dart';
+import 'insert_link.dart';
 import 'note_images.dart';
 import 'markdown_controller.dart';
 import 'markdown_shortcuts.dart';
@@ -13,17 +14,19 @@ import 'notes.dart';
 
 Future<Note?> editNote(
   BuildContext context,
-  NoteStore store, [
+  NoteStore store,
+  Iterable<Note> notebook, [
   Note? existing,
 ]) async {
   final note =
       existing ??
       await showDialog<Note>(context: context, builder: (_) => _NewNote(store));
   if (note == null || !context.mounted) return null;
-  return Navigator.of(
-    context,
-    rootNavigator: true,
-  ).push<Note>(MaterialPageRoute(builder: (_) => NoteEditor(store, note)));
+  return Navigator.of(context, rootNavigator: true).push<Note>(
+    MaterialPageRoute(
+      builder: (_) => NoteEditor(store, note, notebook: notebook),
+    ),
+  );
 }
 
 class _NewNote extends StatefulWidget {
@@ -113,7 +116,13 @@ class _NewNoteState extends State<_NewNote> {
 }
 
 class NoteEditor extends StatefulWidget {
-  const NoteEditor(this.store, this.note, {super.key});
+  const NoteEditor(
+    this.store,
+    this.note, {
+    super.key,
+    this.notebook = const [],
+  });
+  final Iterable<Note> notebook;
   final NoteStore store;
   final Note note;
   @override
@@ -209,6 +218,37 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> insertLink(EditableTextState editor) async {
+    final before = text.value;
+    editor.hideToolbar();
+    final link = await showDialog<String>(
+      context: context,
+      builder: (_) => InsertLinkDialog(
+        widget.notebook,
+        Note.parse(saved.filename, before.text),
+      ),
+    );
+    if (!mounted ||
+        !editor.mounted ||
+        closing ||
+        link == null ||
+        text.text != before.text) {
+      return;
+    }
+    // Long press can select a word automatically. Keep it intact.
+    final offset = before.selection.isValid
+        ? before.selection.end
+        : before.text.length;
+    focus.requestFocus();
+    editor.userUpdateTextEditingValue(
+      TextEditingValue(
+        text: before.text.replaceRange(offset, offset, link),
+        selection: TextSelection.collapsed(offset: offset + link.length),
+      ),
+      SelectionChangedCause.toolbar,
+    );
+  }
+
   Widget contextMenu(BuildContext context, EditableTextState state) {
     final items = [...state.contextMenuButtonItems];
     final index = items.indexWhere(
@@ -224,6 +264,13 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
     } else {
       items[index] = button;
     }
+    items.insert(
+      index < 0 ? items.length : index + 1,
+      ContextMenuButtonItem(
+        label: 'Insert note link',
+        onPressed: () => insertLink(state),
+      ),
+    );
     return AdaptiveTextSelectionToolbar.buttonItems(
       anchors: state.contextMenuAnchors,
       buttonItems: items,

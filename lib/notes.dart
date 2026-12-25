@@ -87,14 +87,17 @@ class Note {
         tagToken.matchAsPrefix(term)?.end == term.length) {
       return tags.contains(term);
     }
+    return matchesName(term) || markdown.toLowerCase().contains(term);
+  }
+
+  bool matchesName(String query) {
+    final term = query.trim().toLowerCase();
     final heading = title.toLowerCase();
     final path = filename.toLowerCase();
     if (heading.contains(term) || path.contains(term)) return true;
     final plain = _plain(term);
-    return (plain.isNotEmpty &&
-            (_plain(heading).contains(plain) ||
-                _plain(path).contains(plain))) ||
-        markdown.toLowerCase().contains(term);
+    return plain.isNotEmpty &&
+        (_plain(heading).contains(plain) || _plain(path).contains(plain));
   }
 }
 

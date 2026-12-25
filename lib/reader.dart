@@ -118,7 +118,12 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
       Theme.of(context).platform == TargetPlatform.android;
 
   Future<void> edit() async {
-    final result = await editNote(context, widget.store!, note);
+    final result = await editNote(
+      context,
+      widget.store!,
+      notebook.values,
+      note,
+    );
     if (!mounted) return;
     widget.onChange?.call();
     if (result != null) {

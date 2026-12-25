@@ -57,7 +57,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
   late final books = Repositories(engine);
   NoteStore? store;
   Future<void> edit([Note? note]) async {
-    final result = await editNote(context, store!, note);
+    final result = await editNote(context, store!, notes, note);
     if (!mounted) return;
     if (result != null) {
       if (note == null) history.clear();

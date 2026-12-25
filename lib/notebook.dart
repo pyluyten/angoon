@@ -73,8 +73,8 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
     }
   }
 
-  Future<void> create() async {
-    final note = await editNote(context, store!);
+  Future<void> create(List<Note> notebook) async {
+    final note = await editNote(context, store!, notebook);
     if (!mounted) return;
     if (note != null) search.clear();
     refresh();
@@ -213,7 +213,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                   heroTag: null,
                   tooltip: 'New note',
                   shape: const CircleBorder(),
-                  onPressed: create,
+                  onPressed: () => create(snapshot.requireData),
                   child: const Icon(Icons.add),
                 )
               : null,
