@@ -17,6 +17,7 @@ Future<Note?> editNote(
   NoteStore store,
   Iterable<Note> notebook, [
   Note? existing,
+  bool find = false,
 ]) async {
   final note =
       existing ??
@@ -24,7 +25,7 @@ Future<Note?> editNote(
   if (note == null || !context.mounted) return null;
   return Navigator.of(context, rootNavigator: true).push<Note>(
     MaterialPageRoute(
-      builder: (_) => NoteEditor(store, note, notebook: notebook),
+      builder: (_) => NoteEditor(store, note, notebook: notebook, find: find),
     ),
   );
 }
@@ -121,7 +122,9 @@ class NoteEditor extends StatefulWidget {
     this.note, {
     super.key,
     this.notebook = const [],
+    this.find = false,
   });
+  final bool find;
   final Iterable<Note> notebook;
   final NoteStore store;
   final Note note;
@@ -134,9 +137,114 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
   late final text = MarkdownController(text: saved.markdown);
   late final focus = FocusNode(onKeyEvent: handleKey);
 
+  late bool finding = widget.find;
+  final query = TextEditingController();
+  late final queryFocus = FocusNode(
+    onKeyEvent: (_, event) {
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.escape) {
+        stopFind();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },
+  );
+  TextSelection beforeFind = const TextSelection.collapsed(offset: 0);
+  List<Match> matches = [];
+  int current = 0;
+
+  void startFind() {
+    if (text.selection.isValid) beforeFind = text.selection;
+    setState(() => finding = true);
+    query.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: query.text.length,
+    );
+    queryFocus.requestFocus();
+    search(query.text);
+  }
+
+  void search(String value) {
+    matches = value.isEmpty
+        ? []
+        : RegExp(
+            RegExp.escape(value),
+            caseSensitive: false,
+            unicode: true,
+          ).allMatches(text.text).toList();
+    showMatch(0);
+  }
+
+  void showMatch(int index) {
+    setState(() {
+      current = matches.isEmpty ? 0 : index % matches.length;
+      text.highlightSelection(matches.isNotEmpty);
+      text.selection = matches.isEmpty
+          ? beforeFind
+          : TextSelection(
+              baseOffset: matches[current].start,
+              extentOffset: matches[current].end,
+            );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !finding || !text.selection.isValid) return;
+        focus.context
+            ?.findAncestorStateOfType<EditableTextState>()
+            ?.bringIntoView(text.selection.extent);
+      });
+    });
+  }
+
+  void stopFind() {
+    setState(() {
+      finding = false;
+      matches = [];
+      text.highlightSelection(false);
+    });
+    focus.requestFocus();
+  }
+
+  Widget findBar() => Row(
+    children: [
+      Expanded(
+        child: TextField(
+          focusNode: queryFocus,
+          controller: query,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: 'Find in note',
+            border: InputBorder.none,
+            suffixText: query.text.isEmpty
+                ? null
+                : '${matches.isEmpty ? 0 : current + 1}/${matches.length}',
+          ),
+          onChanged: search,
+          textInputAction: TextInputAction.search,
+          onEditingComplete: () => showMatch(current + 1),
+        ),
+      ),
+      IconButton(
+        tooltip: 'Previous match',
+        onPressed: matches.isEmpty ? null : () => showMatch(current - 1),
+        icon: const Icon(Icons.keyboard_arrow_up),
+      ),
+      IconButton(
+        tooltip: 'Next match',
+        onPressed: matches.isEmpty ? null : () => showMatch(current + 1),
+        icon: const Icon(Icons.keyboard_arrow_down),
+      ),
+    ],
+  );
+
   KeyEventResult handleKey(FocusNode node, KeyEvent event) {
     if (!MarkdownController.desktop(context)) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
+    if (!closing &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.keyF &&
+        (keys.isControlPressed || keys.isMetaPressed)) {
+      startFind();
+      return KeyEventResult.handled;
+    }
     if (closing ||
         event is KeyUpEvent ||
         keys.isControlPressed ||
@@ -303,6 +411,8 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     pending?.cancel();
+    query.dispose();
+    queryFocus.dispose();
     focus.dispose();
     text.dispose();
     super.dispose();
@@ -345,33 +455,49 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
   Widget build(BuildContext context) => PopScope<Note>(
     canPop: false,
     onPopInvokedWithResult: (done, _) {
-      if (!done) finish();
+      if (!done) finding ? stopFind() : finish();
     },
     child: Scaffold(
       appBar: AppBar(
-        leading: BackButton(onPressed: finish),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(saved.filename, overflow: TextOverflow.ellipsis),
-            Text(
-              error != null
-                  ? 'Unsaved'
-                  : pending != null
-                  ? 'Pending changes'
-                  : saving
-                  ? 'Saving…'
-                  : 'Saved on this device',
-              style: Theme.of(context).textTheme.labelSmall,
+        leading: BackButton(onPressed: finding ? stopFind : finish),
+        titleSpacing: finding ? 0 : null,
+        title: finding
+            ? findBar()
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(saved.filename, overflow: TextOverflow.ellipsis),
+                  Text(
+                    error != null
+                        ? 'Unsaved'
+                        : pending != null
+                        ? 'Pending changes'
+                        : saving
+                        ? 'Saving…'
+                        : 'Saved on this device',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ],
+              ),
+        actions: [
+          if (finding)
+            IconButton(
+              tooltip: 'Edit here',
+              onPressed: stopFind,
+              icon: const Icon(Icons.edit_outlined),
+            )
+          else ...[
+            IconButton(
+              tooltip: 'Find in note',
+              onPressed: startFind,
+              icon: const Icon(Icons.search),
+            ),
+            IconButton(
+              tooltip: 'Done',
+              onPressed: finish,
+              icon: const Icon(Icons.check),
             ),
           ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Done',
-            onPressed: finish,
-            icon: const Icon(Icons.check),
-          ),
         ],
       ),
       body: SafeArea(
@@ -442,7 +568,8 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
                           : null,
                       controller: text,
                       focusNode: focus,
-                      autofocus: true,
+                      autofocus: !finding,
+                      onTap: finding ? stopFind : null,
                       expands: true,
                       minLines: null,
                       maxLines: null,
@@ -458,7 +585,10 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
                         border: InputBorder.none,
                         hintText: 'Write your note in Markdown…',
                       ),
-                      onChanged: scheduleSave,
+                      onChanged: (value) {
+                        if (finding) stopFind();
+                        scheduleSave(value);
+                      },
                     ),
                   ),
                 ),

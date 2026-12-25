@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'notes.dart';
 import 'wiki_links.dart';
 
-enum _NoteAction { backlinks, history, agenda }
+enum _NoteAction { find, tags, backlinks, history, agenda }
 
 class NoteMenu extends StatelessWidget {
   const NoteMenu({
@@ -11,6 +11,8 @@ class NoteMenu extends StatelessWidget {
     required this.note,
     required this.notebook,
     required this.onOpen,
+    this.onFind,
+    this.onTags,
     this.onHistory,
     this.onAgenda,
   });
@@ -18,7 +20,7 @@ class NoteMenu extends StatelessWidget {
   final Note note;
   final Iterable<Note> notebook;
   final ValueChanged<Note> onOpen;
-  final VoidCallback? onHistory;
+  final VoidCallback? onFind, onTags, onHistory;
   final VoidCallback? onAgenda;
 
   Future<void> showBacklinks(BuildContext context) async {
@@ -72,11 +74,35 @@ class NoteMenu extends StatelessWidget {
     tooltip: 'Note actions',
     icon: const Icon(Icons.more_vert),
     onSelected: (action) => switch (action) {
+      _NoteAction.find => onFind?.call(),
+      _NoteAction.tags => onTags?.call(),
       _NoteAction.backlinks => showBacklinks(context),
       _NoteAction.history => onHistory?.call(),
       _NoteAction.agenda => onAgenda?.call(),
     },
     itemBuilder: (_) => [
+      if (onFind != null)
+        const PopupMenuItem(
+          value: _NoteAction.find,
+          child: Row(
+            children: [
+              Icon(Icons.search),
+              SizedBox(width: 12),
+              Text('Find in note'),
+            ],
+          ),
+        ),
+      if (onTags != null)
+        const PopupMenuItem(
+          value: _NoteAction.tags,
+          child: Row(
+            children: [
+              Icon(Icons.label_outline),
+              SizedBox(width: 12),
+              Text('Tags'),
+            ],
+          ),
+        ),
       const PopupMenuItem(
         value: _NoteAction.backlinks,
         child: Row(

@@ -56,8 +56,8 @@ class _DesktopNotebookState extends State<DesktopNotebook>
   _Source source = _Source.samples;
   late final books = Repositories(engine);
   NoteStore? store;
-  Future<void> edit([Note? note]) async {
-    final result = await editNote(context, store!, notes, note);
+  Future<void> edit([Note? note, bool find = false]) async {
+    final result = await editNote(context, store!, notes, note, find);
     if (!mounted) return;
     if (result != null) {
       if (note == null) history.clear();
@@ -255,6 +255,10 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                 LogicalKeyboardKey.keyF,
                 control: true,
               ): () {
+                if (!showList && store != null && !loading) {
+                  edit(note, true);
+                  return;
+                }
                 setState(() {
                   reading = false;
                 });
@@ -442,6 +446,20 @@ class _DesktopNotebookState extends State<DesktopNotebook>
               NoteMenu(
                 note: note,
                 notebook: notes,
+                onFind: loading || store == null
+                    ? null
+                    : () => edit(note, true),
+                onTags: loading || store == null
+                    ? null
+                    : () async {
+                        final updated = await editNoteTags(
+                          context,
+                          store!,
+                          notes,
+                          note,
+                        );
+                        if (mounted && updated != null) await load();
+                      },
                 onHistory: source == _Source.clone && !loading && store != null
                     ? () async {
                         final restored = await showNoteHistory(

@@ -1,3 +1,5 @@
+import 'markdown_syntax.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'note_store.dart';
@@ -168,8 +170,28 @@ class _DeleteNotesState extends State<_DeleteNotes> {
   }
 }
 
+Future<Note?> editNoteTags(
+  BuildContext context,
+  NoteStore store,
+  Iterable<Note> notes,
+  Note note,
+) async {
+  Note? result;
+  final error = await showDialog<String>(
+    context: context,
+    builder: (_) => _EditTags(store, notes.toList(), [
+      note,
+    ], onSaved: (updated) => result = updated),
+  );
+  if (context.mounted && error != null && error.isNotEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+  }
+  return result;
+}
+
 class _EditTags extends StatefulWidget {
-  const _EditTags(this.store, this.notebook, this.selected);
+  const _EditTags(this.store, this.notebook, this.selected, {this.onSaved});
+  final ValueChanged<Note>? onSaved;
   final NoteStore store;
   final List<Note> notebook;
   final List<Note> selected;
@@ -195,7 +217,35 @@ class _EditTagsState extends State<_EditTags> {
     }
   }
 
+  final input = TextEditingController();
+  String? invalid;
+
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  bool addTag() {
+    var tag = input.text.trim().toLowerCase();
+    if (tag.isEmpty) return true;
+    if (!tag.startsWith('#')) tag = '#$tag';
+    if (tagToken.matchAsPrefix(tag)?.end != tag.length) {
+      setState(() => invalid = 'Enter one tag, for example #ideas');
+      return false;
+    }
+    setState(() {
+      invalid = null;
+      tags.remove(tag);
+      tags.insert(0, tag);
+      changes[tag] = true;
+      input.clear();
+    });
+    return true;
+  }
+
   Future<void> apply() async {
+    if (!addTag()) return;
     if (busy) return;
     setState(() => busy = true);
     var saved = 0;
@@ -203,7 +253,8 @@ class _EditTagsState extends State<_EditTags> {
       try {
         final updated = editTags(note, changes);
         if (updated == note.markdown) continue;
-        await widget.store.save(note, updated);
+        final result = await widget.store.save(note, updated);
+        widget.onSaved?.call(result);
         saved++;
       } catch (_) {
         if (mounted) {
@@ -256,31 +307,44 @@ class _EditTagsState extends State<_EditTags> {
     child: AlertDialog(
       title: const Text('Tags'),
       contentPadding: const EdgeInsets.only(top: 12),
-      content: tags.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                'No tags in this notebook yet. Type a tag like #ideas in a note first.',
-              ),
-            )
-          : SizedBox(
-              width: 380,
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: tags.length,
-                itemBuilder: (_, i) => option(tags[i]),
-              ),
-            ),
+      content: SizedBox(
+        width: 380,
+        child: ListView.builder(
+          shrinkWrap: true,
+          itemCount: tags.length + 1,
+          itemBuilder: (_, i) => i > 0
+              ? option(tags[i - 1])
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: TextField(
+                    controller: input,
+                    enabled: !busy,
+                    decoration: InputDecoration(
+                      labelText: 'New tag',
+                      errorText: invalid,
+                      suffixIcon: IconButton(
+                        tooltip: 'Add tag',
+                        icon: const Icon(Icons.add),
+                        onPressed: busy ? null : addTag,
+                      ),
+                    ),
+                    onChanged: (_) => setState(() => invalid = null),
+                    onSubmitted: (_) => addTag(),
+                  ),
+                ),
+        ),
+      ),
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context),
-          child: Text(tags.isEmpty ? 'Close' : 'Cancel'),
+          child: const Text('Cancel'),
         ),
-        if (tags.isNotEmpty)
-          FilledButton(
-            onPressed: busy || changes.isEmpty ? null : apply,
-            child: Text(busy ? 'Saving…' : 'Apply'),
-          ),
+        FilledButton(
+          onPressed: busy || (changes.isEmpty && input.text.trim().isEmpty)
+              ? null
+              : apply,
+          child: Text(busy ? 'Saving…' : 'Apply'),
+        ),
       ],
     ),
   );

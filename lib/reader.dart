@@ -1,3 +1,4 @@
+import 'note_selection.dart';
 import 'share_menu.dart';
 
 import 'dart:io';
@@ -117,12 +118,13 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
       widget.store != null &&
       Theme.of(context).platform == TargetPlatform.android;
 
-  Future<void> edit() async {
+  Future<void> edit([bool find = false]) async {
     final result = await editNote(
       context,
       widget.store!,
       notebook.values,
       note,
+      find,
     );
     if (!mounted) return;
     widget.onChange?.call();
@@ -182,61 +184,86 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
     onPopInvokedWithResult: (popped, _) {
       if (!popped && history.isNotEmpty) back();
     },
-    child: Scaffold(
-      appBar: AppBar(
-        leading: history.isEmpty ? null : BackButton(onPressed: back),
-        title: Text(note.filename),
-        actions: [
-          if (Platform.isAndroid || Platform.isWindows)
-            ShareMenu(
-              note: note,
-              endpoint: widget.gistUrl,
-              store: widget.gistStore,
-              onText: () => share(false),
-              onFile: () => share(true),
-              copyText: Platform.isWindows,
-            ),
-          if (widget.store != null && !tapToEdit)
-            IconButton(
-              tooltip: 'Edit',
-              onPressed: edit,
-              icon: const Icon(Icons.edit_outlined),
-            ),
-          NoteMenu(
-            note: note,
-            notebook: notebook.values,
-            onHistory: widget.historyEngine == null || widget.store == null
-                ? null
-                : () async {
-                    final restored = await showNoteHistory(
-                      context,
-                      widget.historyEngine!,
-                      widget.store!,
-                      note,
-                    );
-                    if (!mounted || restored == null) return;
-                    notebook[restored.filename] = restored;
-                    setState(() => note = restored);
-                    widget.onChange?.call();
-                  },
-            onAgenda: Theme.of(context).platform == TargetPlatform.android
-                ? addToAgenda
-                : null,
-            onOpen: (source) {
-              rememberSource(note);
-              setState(() => note = source);
-            },
+    child: CallbackShortcuts(
+      bindings: {
+        if (widget.store != null)
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+              edit(true),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: history.isEmpty ? null : BackButton(onPressed: back),
+            title: Text(note.filename),
+            actions: [
+              if (Platform.isAndroid || Platform.isWindows)
+                ShareMenu(
+                  note: note,
+                  endpoint: widget.gistUrl,
+                  store: widget.gistStore,
+                  onText: () => share(false),
+                  onFile: () => share(true),
+                  copyText: Platform.isWindows,
+                ),
+              if (widget.store != null && !tapToEdit)
+                IconButton(
+                  tooltip: 'Edit',
+                  onPressed: edit,
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              NoteMenu(
+                note: note,
+                notebook: notebook.values,
+                onFind: widget.store == null ? null : () => edit(true),
+                onTags: widget.store == null
+                    ? null
+                    : () async {
+                        final updated = await editNoteTags(
+                          context,
+                          widget.store!,
+                          notebook.values,
+                          note,
+                        );
+                        if (!mounted || updated == null) return;
+                        notebook[updated.filename] = updated;
+                        setState(() => note = updated);
+                        widget.onChange?.call();
+                      },
+                onHistory: widget.historyEngine == null || widget.store == null
+                    ? null
+                    : () async {
+                        final restored = await showNoteHistory(
+                          context,
+                          widget.historyEngine!,
+                          widget.store!,
+                          note,
+                        );
+                        if (!mounted || restored == null) return;
+                        notebook[restored.filename] = restored;
+                        setState(() => note = restored);
+                        widget.onChange?.call();
+                      },
+                onAgenda: Theme.of(context).platform == TargetPlatform.android
+                    ? addToAgenda
+                    : null,
+                onOpen: (source) {
+                  rememberSource(note);
+                  setState(() => note = source);
+                },
+              ),
+            ],
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: NoteContent(
-          note,
-          directory: widget.store?.directory,
-          key: ObjectKey(note),
-          onWiki: follow,
-          onTag: (tag) => Navigator.pop(context, tag),
-          onEdit: tapToEdit ? edit : null,
+          body: SafeArea(
+            child: NoteContent(
+              note,
+              directory: widget.store?.directory,
+              key: ObjectKey(note),
+              onWiki: follow,
+              onTag: (tag) => Navigator.pop(context, tag),
+              onEdit: tapToEdit ? edit : null,
+            ),
+          ),
         ),
       ),
     ),

@@ -15,6 +15,13 @@ class MarkdownController extends TextEditingController {
 
   MarkdownController({super.text});
 
+  bool _highlight = false;
+  void highlightSelection(bool enabled) {
+    if (_highlight == enabled) return;
+    _highlight = enabled;
+    notifyListeners();
+  }
+
   final _folds = <TextRange>[];
 
   void toggleFold(TextRange range) {
@@ -83,18 +90,20 @@ class MarkdownController extends TextEditingController {
         : TextRange.empty;
     return _Highlight(
       Theme.of(context).colorScheme,
-      composing,
+      _highlight ? selection : composing,
       desktop(context),
+      _highlight,
     ).build(_display, style);
   }
 }
 
 class _Highlight {
-  _Highlight(this.colors, this.composing, this.desktop);
+  _Highlight(this.colors, this.range, this.desktop, this.highlight);
+  final bool highlight;
   final bool desktop;
   bool tableRow = false;
   final ColorScheme colors;
-  final TextRange composing;
+  final TextRange range;
   final spans = <TextSpan>[];
   int offset = 0;
 
@@ -146,8 +155,8 @@ class _Highlight {
     if (tableRow) {
       style = (style ?? const TextStyle()).copyWith(fontFamily: 'monospace');
     }
-    final start = (composing.start - offset).clamp(0, s.length);
-    final end = (composing.end - offset).clamp(0, s.length);
+    final start = (range.start - offset).clamp(0, s.length);
+    final end = (range.end - offset).clamp(0, s.length);
     offset += s.length;
     if (start >= end) {
       spans.add(TextSpan(text: s, style: style));
@@ -160,10 +169,14 @@ class _Highlight {
       TextSpan(
         text: s.substring(start, end),
         style: (style ?? const TextStyle()).copyWith(
-          decoration: TextDecoration.combine([
-            ?style?.decoration,
-            TextDecoration.underline,
-          ]),
+          backgroundColor: highlight ? colors.primary : null,
+          color: highlight ? colors.onPrimary : null,
+          decoration: highlight
+              ? TextDecoration.none
+              : TextDecoration.combine([
+                  ?style?.decoration,
+                  TextDecoration.underline,
+                ]),
         ),
       ),
     );
