@@ -1,0 +1,43 @@
+app-id: io.github.pyluyten.Angoon
+runtime: org.gnome.Platform
+runtime-version: "51"
+sdk: org.gnome.Sdk
+command: angoon
+branch: stable
+build-options:
+  no-debuginfo: true
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+
+modules:
+  - name: angoon
+    buildsystem: simple
+    sources:
+      - type: dir
+        # Prepared by make flatpak using the host Flutter SDK and patchelf.
+        path: build/flatpak/bundle
+        dest: bundle
+      - type: file
+        path: packaging/flatpak/angoon.desktop
+      - type: file
+        path: packaging/flatpak/angoon.metainfo.xml
+      - type: file
+        path: assets/branding/angoon.png
+      - type: file
+        path: AUTHORS
+      - type: file
+        path: LICENSE
+    build-commands:
+      - install -d /app/libexec/angoon /app/bin
+      - cp -R bundle/angoon bundle/lib bundle/data /app/libexec/angoon/
+      - rm -f /app/libexec/angoon/data/org.angoon.Laboratoire.desktop
+      - ln -s ../libexec/angoon/angoon /app/bin/angoon
+      - install -Dm644 angoon.desktop /app/share/applications/io.github.pyluyten.Angoon.desktop
+      - install -Dm644 angoon.metainfo.xml /app/share/metainfo/io.github.pyluyten.Angoon.metainfo.xml
+      - install -Dm644 angoon.png /app/share/icons/hicolor/512x512/apps/io.github.pyluyten.Angoon.png
+      - install -Dm644 -t /app/share/licenses/io.github.pyluyten.Angoon AUTHORS LICENSE
