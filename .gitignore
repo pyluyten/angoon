@@ -17,3 +17,8 @@ coverage/
 
 /rust/target/
 /android/app/src/main/jniLibs/
+
+# flatpak-flutter output
+/.flatpak-builder/
+/generated/
+/io.github.pyluyten.Angoon.yaml

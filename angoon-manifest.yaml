@@ -2,6 +2,8 @@ app-id: io.github.pyluyten.Angoon
 runtime: org.gnome.Platform
 runtime-version: "51"
 sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.llvm23
 command: angoon
 branch: stable
 build-options:
@@ -17,27 +19,34 @@ finish-args:
 modules:
   - name: angoon
     buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/llvm23/bin:/run/build/angoon/flutter/bin
+      prepend-ld-library-path: /usr/lib/sdk/llvm23/lib
+      env:
+        PUB_CACHE: /run/build/angoon/.pub-cache
+        CARGO_NET_OFFLINE: "true"
+      arch:
+        x86_64:
+          env:
+            BUNDLE_PATH: build/linux/x64/release/bundle
+        aarch64:
+          env:
+            BUNDLE_PATH: build/linux/arm64/release/bundle
     sources:
-      - type: dir
-        # Prepared by make flatpak using the host Flutter SDK and patchelf.
-        path: build/flatpak/bundle
-        dest: bundle
-      - type: file
-        path: packaging/flatpak/angoon.desktop
-      - type: file
-        path: packaging/flatpak/angoon.metainfo.xml
-      - type: file
-        path: assets/branding/angoon.png
-      - type: file
-        path: AUTHORS
-      - type: file
-        path: LICENSE
+      - type: git
+        url: https://github.com/pyluyten/angoon.git
+        branch: main
+      - type: git
+        url: https://github.com/flutter/flutter.git
+        tag: "3.50.1"
+        dest: flutter
     build-commands:
+      - flutter build linux --release --no-pub
       - install -d /app/libexec/angoon /app/bin
-      - cp -R bundle/angoon bundle/lib bundle/data /app/libexec/angoon/
+      - cp -R $BUNDLE_PATH/angoon $BUNDLE_PATH/lib $BUNDLE_PATH/data /app/libexec/angoon/
       - rm -f /app/libexec/angoon/data/org.angoon.Laboratoire.desktop
       - ln -s ../libexec/angoon/angoon /app/bin/angoon
-      - install -Dm644 angoon.desktop /app/share/applications/io.github.pyluyten.Angoon.desktop
-      - install -Dm644 angoon.metainfo.xml /app/share/metainfo/io.github.pyluyten.Angoon.metainfo.xml
-      - install -Dm644 angoon.png /app/share/icons/hicolor/512x512/apps/io.github.pyluyten.Angoon.png
+      - install -Dm644 packaging/flatpak/angoon.desktop /app/share/applications/io.github.pyluyten.Angoon.desktop
+      - install -Dm644 packaging/flatpak/angoon.metainfo.xml /app/share/metainfo/io.github.pyluyten.Angoon.metainfo.xml
+      - install -Dm644 assets/branding/angoon.png /app/share/icons/hicolor/512x512/apps/io.github.pyluyten.Angoon.png
       - install -Dm644 -t /app/share/licenses/io.github.pyluyten.Angoon AUTHORS LICENSE

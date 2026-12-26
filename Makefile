@@ -6,6 +6,7 @@ ARCH_PACKAGES := base-devel git openssh $(RUST_PACKAGE) perl clang cmake ninja p
 .PHONY: apk install-launcher help arch-deps doctor deps build run demo analyze test test-ssh test-keyring check
 
 help:
+	@echo "make flatpak-generate   Resolve source dependencies with flatpak-flutter (Nix)"
 	@echo "make flatpak, flatpak-install, flatpak-run   Package, install or launch Angoon"
 	@echo "make arch-deps   Install Arch packages with pacman (Flutter SDK separate)"
 	@echo "make doctor      Check tools and Flutter"
@@ -60,7 +61,10 @@ test-keyring: deps
 .NOTPARALLEL:
 check: analyze test test-ssh test-keyring
 
-.PHONY: flatpak flatpak-install flatpak-run
+.PHONY: flatpak flatpak-install flatpak-run flatpak-generate
+flatpak-generate:
+	$(LAB) flatpak-flutter-env ../flatpak-flutter/flatpak-flutter.py --cargo-locks rust angoon-manifest.yaml
+
 flatpak flatpak-install:
 	$(LAB) bash packaging/flatpak/build.sh $@
 
