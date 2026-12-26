@@ -2,58 +2,16 @@
 # Run from the repository root through make flatpak or make flatpak-install.
 set -euo pipefail
 id=io.github.pyluyten.Angoon
-mode=${FLATPAK_MODE:-source}
-tools=(flatpak flatpak-builder appstreamcli)
-case "$mode" in
-  source)
-    manifest=$id.yaml
-    if [[ ! -f $manifest ]]; then
-      echo "Missing $manifest. Run make flatpak-generate first." >&2
-      exit 1
-    fi
-    ;;
-  bundle)
-    manifest=angoon-bundle.yaml
-    tools+=(patchelf flutter)
-    ;;
-  *) echo "FLATPAK_MODE must be source or bundle" >&2; exit 1 ;;
-esac
+manifest=$id.yaml
 [[ $(uname -m) == x86_64 ]] || { echo "Expected x86_64 Linux" >&2; exit 1; }
-for tool in "${tools[@]}"; do
+for tool in flatpak flatpak-builder appstreamcli; do
   command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
 mkdir -p build/flatpak
 work=$(mktemp -d "$PWD/build/flatpak/tmp.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 app=$work/app
-if [[ $mode == source ]]; then
-  # Keep downloaded sources and SDK build stages between builds.
-  builder_args=(--sandbox)
-else
-  builder_args=(--state-dir="$work/state")
-  bundle=$PWD/build/flatpak/bundle
-  flutter build linux --release
-  mkdir "$work/bundle"
-  cp -R build/linux/x64/release/bundle/{angoon,lib,data} "$work/bundle/"
-  rm -rf -- "$bundle"
-  mv "$work/bundle" "$bundle"
-
-  # Only relocate the staged copy. The lab still uses the host loader.
-  patchelf --set-interpreter /lib64/ld-linux-x86-64.so.2 "$bundle/angoon"
-  for elf in "$bundle/angoon" "$bundle"/lib/*.so; do
-    [[ $elf == */libapp.so ]] && continue
-    chmod u+w "$elf"
-    while read -r dep; do
-      if [[ $dep == /* ]]; then
-        patchelf --replace-needed "$dep" "${dep##*/}" "$elf"
-      fi
-    done < <(patchelf --print-needed "$elf")
-    path='$ORIGIN'
-    if [[ $elf == "$bundle/angoon" ]]; then path='$ORIGIN/lib'; fi
-    patchelf --set-rpath "$path" "$elf"
-  done
-fi
-flatpak-builder --disable-rofiles-fuse "${builder_args[@]}" \
+flatpak-builder --disable-rofiles-fuse --sandbox \
   --repo="$work/repo" "$app" "$manifest"
 
 flatpak build --runtime "$app" sh -ec '

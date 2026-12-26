@@ -22,7 +22,9 @@ make demo
 
 `make run` for the persistent profile.
 
-There are `make flatpak` , `make flatpak-install`, `make flatpak-run` commands.
+Run `make flatpak` from a clone to build the pinned application revision.
+See [Flatpak instructions](packaging/flatpak/README.md) for prerequisites,
+installation and the maintainer-only manifest refresh.
 
 ## windows
 

@@ -1,49 +1,51 @@
 # Angoon for Flatpak
 
-## Build from published sources
+## Build from a clone (x86_64 Linux)
 
-The x86_64 build uses Flatpak, flatpak-builder, AppStream and GNOME 51.
-Install Flatpak on the host. With the flathub remote configured, install the
-runtime, SDK and Clang extension:
+Install Flatpak, flatpak-builder, GNU Make, Bash, AppStream (appstreamcli),
+Git, Git LFS, patch, unzip and xz. With the flathub remote configured, install
+the runtime, SDK and Clang extension once:
 
 ```sh
 flatpak install --user flathub org.gnome.Platform//51 org.gnome.Sdk//51 org.freedesktop.Sdk.Extension.llvm23//26.08
 ```
 
-On NixOS, check out flatpak-flutter 0.15.0 alongside the Angoon repository.
-From the Angoon root, run:
+On NixOS with Flatpak enabled, a standalone shell is sufficient:
 
 ```sh
-make flatpak-generate # Resolve dependencies after pushing changes
+nix shell nixpkgs#gnumake nixpkgs#flatpak-builder nixpkgs#appstream nixpkgs#git nixpkgs#git-lfs nixpkgs#patch nixpkgs#unzip nixpkgs#xz
+```
+
+From the repository root:
+
+```sh
 make flatpak          # Write build/flatpak/angoon-<version>-linux-x64.flatpak
 make flatpak-install  # Build and install or update for the current user
 make flatpak-run      # Launch the installed version
 ```
 
-The first command runs
-`flatpak-flutter-env ../flatpak-flutter/flatpak-flutter.py --cargo-locks rust angoon-manifest.yaml`.
-If you already generated the files, start at `make flatpak`. Outside Nix,
-run the Python generator directly with the same arguments.
+The build downloads the sources pinned in [the generated manifest](../../io.github.pyluyten.Angoon.yaml)
+and compiles offline inside the SDK. It needs no local Flutter, Rust,
+flatpak-flutter or parent development shell. Downloads and build stages are
+cached under `.flatpak-builder/`.
 
-[angoon-manifest.yaml](../../angoon-manifest.yaml) selects the published
-Angoon main branch and Flutter 3.50.1. Generation pins the commit and dependencies
-in `io.github.pyluyten.Angoon.yaml` and `generated/`. Keep them together.
-Local edits and unpushed commits are excluded. Regenerate after pushing
-or changing the input manifest. Downloads and build stages are cached under
-`.flatpak-builder/`. Compilation runs in the Flatpak sandbox without network.
+**The manifest selects the application commit.** Switching branches changes
+the packaging files you test. The app itself stays at the pinned revision
+until you regenerate the manifest. Use `make run` to test local edits.
 
-## Package local changes
+## Refresh dependencies (maintainers only)
 
-Use `make flatpak FLATPAK_MODE=bundle` or
-`make flatpak-install FLATPAK_MODE=bundle` for unpublished work. This path
-requires the host Flutter and Rust toolchains and patchelf. On Arch, install
-the additional tools with
-`sudo pacman -S --needed flatpak flatpak-builder appstream patchelf`.
+The input [angoon-manifest.yaml](../../angoon-manifest.yaml) selects the
+published Angoon main branch and Flutter 3.50.1. Push application changes
+before refreshing. For a release, select the published tag in the Angoon
+Git source instead of the branch and verify the resulting commit.
 
-The script runs `flutter build linux --release`, relocates a copy in
-`build/flatpak/bundle/` and packages it using
-[angoon-bundle.yaml](../../angoon-bundle.yaml). The original Flutter output
-is unchanged.
+Run `make flatpak-generate` with flatpak-flutter 0.15.0 on PATH. The Angoon
+Nix development shell provides that command. To select a different local
+installation, use `make flatpak-generate FLATPAK_FLUTTER=/path/to/flatpak-flutter.py`.
+
+Review and commit `io.github.pyluyten.Angoon.yaml` and `generated/` together.
+Include any changes to the input manifest. Test with `make flatpak`.
 
 ## Installation
 
