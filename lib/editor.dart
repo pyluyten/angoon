@@ -270,17 +270,25 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
     final before = text.value;
     toolbar?.hideToolbar();
     try {
-      final png = await clipboardImage(inserted);
+      Uint8List? png;
+      PlatformException? imageError;
+      try {
+        png = await clipboardImage(inserted);
+      } on PlatformException catch (e) {
+        imageError = e;
+      }
       if (!mounted || closing || text.text != before.text) return;
-      if (png == null && toolbar != null) {
+      final image = png;
+      if (image == null && toolbar != null) {
         if (toolbar.mounted) {
           await toolbar.pasteText(SelectionChangedCause.toolbar);
         }
         return;
       }
       final String? replacement;
-      if (png == null) {
+      if (image == null) {
         replacement = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+        if (replacement == null && imageError != null) throw imageError;
       } else {
         replacement = await showDialog<String>(
           context: context,
@@ -288,7 +296,7 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
           builder: (_) => InsertImageDialog(
             NoteImages(widget.store.directory),
             saved.filename,
-            png,
+            image,
           ),
         );
       }
@@ -313,11 +321,13 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              e is FormatException
-                  ? e.message
-                  : 'Could not paste this clipboard content.',
-            ),
+            content: Text(switch (e) {
+              FormatException() => e.message,
+              PlatformException(message: final message?)
+                  when message.isNotEmpty =>
+                message,
+              _ => 'Could not paste this clipboard content.',
+            }),
           ),
         );
       }

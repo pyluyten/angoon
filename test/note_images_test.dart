@@ -209,4 +209,35 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('Ctrl+V falls back to text if image clipboard access fails', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final imageChannel = MethodChannel(
+      Platform.isLinux ? 'angoon/linux' : 'angoon/storage',
+    );
+    messenger.setMockMethodCallHandler(imageChannel, (call) async {
+      throw PlatformException(code: 'clipboard', message: 'Clipboard busy');
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(imageChannel, null));
+    messenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async =>
+          call.method == 'Clipboard.getData' ? {'text': 'hello'} : null,
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: NoteEditor(NoteStore(root), Note.parse('a.md', ''))),
+    );
+    await tester.pumpAndSettle();
+    await paste(tester);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'hello',
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
 }
