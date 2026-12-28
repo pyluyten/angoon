@@ -1,9 +1,9 @@
-# techs
+# General
 
-dart flutter git2 
+- dart flutter git2   -> linux android windows
+- version in pubspec.yaml
 
 ## Linux
-
 
 ```sh
 sudo pacman -S --needed make
@@ -28,19 +28,9 @@ installation and the maintainer-only manifest refresh.
 
 ## windows
 
-To do.
-
-### Local Windows installer
-
-`Angoon-Setup-x.y.z.exe` is a snapshot of the build used to create it; it does
-not download updates. Running an older installer again will reinstall that same
-older version, even after `git pull`.
-
 To package the current checkout, run `.\windows\build_installer.ps1` in
 PowerShell. It rebuilds the Windows release and creates
 `build\installer\Angoon-Setup-x.y.z.exe`, using the version in `pubspec.yaml`.
-Close Angoon and run this newly generated installer to update the existing
-installation. Bump the version in `pubspec.yaml` for a new distributed release.
 
 
 # Hierarchy
