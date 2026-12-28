@@ -41,10 +41,20 @@ modules:
           env:
             BUNDLE_PATH: build/linux/arm64/release/bundle
     sources:
-      - type: git
-        url: https://github.com/pyluyten/angoon.git
-        branch: main
-        commit: dfc3926404ae0d4ff6b48bed93b9b1f4da0c6274
+      - type: dir
+        path: .
+        skip:
+          - .git
+          - .flatpak-builder
+          - .dart_tool
+          - .flutter-plugins-dependencies
+          - .idea
+          - build
+          - linux/flutter/ephemeral
+          - rust/target
+          - android
+          - windows
+          - generated
       - generated/sources/cargo.json
       - generated/sources/pubspec.json
     build-commands:

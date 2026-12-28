@@ -33,9 +33,20 @@ modules:
           env:
             BUNDLE_PATH: build/linux/arm64/release/bundle
     sources:
-      - type: git
-        url: https://github.com/pyluyten/angoon.git
-        branch: main
+      - type: dir
+        path: .
+        skip:
+          - .git
+          - .flatpak-builder
+          - .dart_tool
+          - .flutter-plugins-dependencies
+          - .idea
+          - build
+          - linux/flutter/ephemeral
+          - rust/target
+          - android
+          - windows
+          - generated
       - type: git
         url: https://github.com/flutter/flutter.git
         tag: "3.50.1"

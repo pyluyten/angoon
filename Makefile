@@ -64,7 +64,7 @@ check: analyze test test-ssh test-keyring
 
 .PHONY: flatpak flatpak-install flatpak-run flatpak-generate
 flatpak-generate:
-	$(FLATPAK_FLUTTER) --cargo-locks rust angoon-manifest.yaml
+	bash packaging/flatpak/generate.sh $(FLATPAK_FLUTTER)
 
 flatpak flatpak-install:
 	bash packaging/flatpak/build.sh $@

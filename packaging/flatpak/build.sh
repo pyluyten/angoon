@@ -26,7 +26,6 @@ flatpak build --runtime "$app" sh -ec '
     deps=$(ldd "$elf" 2>&1) || { echo "$elf: $deps"; exit 1; }
     if echo "$deps" | grep "not found"; then echo "Check $elf"; exit 1; fi
   done'
-# A pinned source build may differ from the current working tree.
 version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' "$app/files/libexec/angoon/data/flutter_assets/pubspec.yaml")
 name=angoon-$version-linux-x64.flatpak
 [[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+([-][a-zA-Z0-9.-]+)?$ ]] || { echo "Invalid packaged version: $version" >&2; exit 1; }

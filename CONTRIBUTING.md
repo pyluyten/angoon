@@ -22,7 +22,7 @@ make demo
 
 `make run` for the persistent profile.
 
-Run `make flatpak` from a clone to build the pinned application revision.
+Run `make flatpak` to package the working tree, including uncommitted edits.
 See [Flatpak instructions](packaging/flatpak/README.md) for prerequisites,
 installation and the maintainer-only manifest refresh.
 
