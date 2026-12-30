@@ -199,6 +199,9 @@ class _NotebookState extends State<Notebook>
                         },
                     },
                     repositories: books.names,
+                    openFolder: Platform.isWindows
+                        ? (name) => openRepositoryFolder(context, books[name])
+                        : null,
                     assist: ready
                         ? (name) => Navigator.push<bool>(
                             context,

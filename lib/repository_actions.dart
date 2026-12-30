@@ -1,8 +1,35 @@
+import 'dart:io';
+
+import 'package:url_launcher/url_launcher.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'clone_page.dart';
+import 'git_engine.dart';
 import 'native/api/git.dart';
 import 'repositories.dart';
+
+Future<void> openRepositoryFolder(
+  BuildContext context,
+  NativeGitEngine repository, {
+  Future<bool> Function(Uri) launch = launchUrl,
+}) async {
+  try {
+    final folder = await repository.notebook();
+    if (folder != null &&
+        await FileSystemEntity.type(folder.path, followLinks: false) ==
+            FileSystemEntityType.directory &&
+        await launch(folder.absolute.uri)) {
+      return;
+    }
+  } on Exception {
+    // The checkout may be gone or the desktop may have no file handler.
+  }
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not open the repository folder.')),
+    );
+  }
+}
 
 Future<bool> addRepository(
   BuildContext context,

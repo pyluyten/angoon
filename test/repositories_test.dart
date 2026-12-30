@@ -1,3 +1,6 @@
+import 'package:angoon/main_menu.dart';
+import 'package:angoon/list_preferences.dart';
+
 import 'dart:io';
 
 import 'package:angoon/linux_engine.dart';
@@ -39,6 +42,58 @@ class _Books extends Repositories {
 }
 
 void main() {
+  testWidgets('Open the selected checkout without switching notebooks', (
+    tester,
+  ) async {
+    final root = Directory.systemTemp.createTempSync('Angoon test é #');
+    addTearDown(() => root.delete(recursive: true));
+    final books = {
+      for (final name in ['Home', 'Work'])
+        name: LinuxGitEngine(Directory('${root.path}/$name')),
+    };
+    final work = Directory('${root.path}/Work/notes')
+      ..createSync(recursive: true);
+    late String chosen;
+    final scaffold = GlobalKey<ScaffoldState>();
+    Uri? opened;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          key: scaffold,
+          drawer: MainMenu(
+            active: 'Home',
+            preferences: ListPreferences(),
+            changed: () {},
+            books: {
+              for (final name in books.keys)
+                name: () => fail('Unexpected switch'),
+            },
+            repositories: books.keys,
+            assist: (_) {},
+            openFolder: (name) => chosen = name,
+          ),
+        ),
+      ),
+    );
+    scaffold.currentState!.openDrawer();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Options for Work'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open in file manager'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => openRepositoryFolder(
+        scaffold.currentContext!,
+        books[chosen]!,
+        launch: (uri) async {
+          opened = uri;
+          return true;
+        },
+      ),
+    );
+    expect(opened, work.uri);
+    expect(scaffold.currentState!.isDrawerOpen, isFalse);
+  });
   test('Persist selection and remove repositories independently', () async {
     final root = await Directory.systemTemp.createTemp('angoon-multi-');
     addTearDown(() => root.delete(recursive: true));

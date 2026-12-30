@@ -153,6 +153,7 @@ class MainMenu extends StatelessWidget {
     this.clone,
     this.repositories = const [],
     this.assist,
+    this.openFolder,
     this.remove,
   });
   final Map<String, VoidCallback> books;
@@ -160,7 +161,7 @@ class MainMenu extends StatelessWidget {
   final ListPreferences preferences;
   final VoidCallback changed;
   final Iterable<String> repositories;
-  final ValueChanged<String>? assist, remove;
+  final ValueChanged<String>? assist, openFolder, remove;
   final VoidCallback? clone, graph;
 
   @override
@@ -214,22 +215,23 @@ class MainMenu extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: repositories.contains(entry.key) && assist != null
-                    ? PopupMenuButton<String>(
+                    ? PopupMenuButton<ValueChanged<String>>(
                         tooltip: 'Options for ${bookLabel(entry.key)}',
-                        onSelected: (action) => choose(
-                          () => (action == 'assist' ? assist! : remove!)(
-                            entry.key,
-                          ),
-                        ),
+                        onSelected: (action) => choose(() => action(entry.key)),
                         itemBuilder: (_) => [
-                          const PopupMenuItem(
-                            value: 'assist',
-                            child: Text('Git setup'),
+                          if (openFolder != null)
+                            PopupMenuItem(
+                              value: openFolder,
+                              child: const Text('Open in file manager'),
+                            ),
+                          PopupMenuItem(
+                            value: assist,
+                            child: const Text('Git setup'),
                           ),
                           if (remove != null)
-                            const PopupMenuItem(
-                              value: 'remove',
-                              child: Text('Remove from this device'),
+                            PopupMenuItem(
+                              value: remove,
+                              child: const Text('Remove from this device'),
                             ),
                         ],
                       )

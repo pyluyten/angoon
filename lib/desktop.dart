@@ -338,6 +338,8 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                         folder!.path: () => load(target: _Source.folder),
                     },
                     repositories: books.names,
+                    openFolder: (name) =>
+                        openRepositoryFolder(context, books[name]),
                     assist: env['ANGOON_DEMO_URL'] == null
                         ? (name) => Navigator.push<bool>(
                             context,
