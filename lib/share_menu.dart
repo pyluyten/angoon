@@ -7,53 +7,28 @@ import 'gist.dart';
 import 'gist_store.dart';
 import 'notes.dart';
 
-enum _Share { text, file, gist }
-
-class ShareMenu extends StatelessWidget {
-  const ShareMenu({
-    super.key,
-    required this.note,
+class NoteSharing {
+  const NoteSharing({
     required this.endpoint,
     required this.onFile,
     this.store,
     this.onText,
-    this.copyText = false,
+    this.onCopy,
+    this.copyLabel = 'Copy Markdown',
   });
   final GistStore? store;
-  final Note note;
   final String endpoint;
   final VoidCallback onFile;
-  final VoidCallback? onText;
-  final bool copyText;
+  final VoidCallback? onText, onCopy;
+  final String copyLabel;
 
-  @override
-  Widget build(BuildContext context) => PopupMenuButton<_Share>(
-    tooltip: 'Share a copy',
-    icon: const Icon(Icons.share_outlined),
-    itemBuilder: (_) => [
-      if (onText != null)
-        PopupMenuItem(
-          value: _Share.text,
-          child: Text(copyText ? 'Copy text' : 'Share text'),
-        ),
-      const PopupMenuItem(value: _Share.file, child: Text('Share .md file')),
-      const PopupMenuItem(value: _Share.gist, child: Text('Share via Gist')),
-    ],
-    onSelected: (choice) {
-      switch (choice) {
-        case _Share.text:
-          onText!();
-        case _Share.file:
-          onFile();
-        case _Share.gist:
-          showDialog<void>(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => _GistDialog(note, endpoint, store),
-          );
-      }
-    },
-  );
+  void gist(BuildContext context, Note note) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _GistDialog(note, endpoint, store),
+    );
+  }
 }
 
 Future<String?> editGistUrl(BuildContext context, String current) async {

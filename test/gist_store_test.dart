@@ -1,3 +1,5 @@
+import 'package:angoon/note_menu.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -69,11 +71,15 @@ void main() {
                       manageGistToken(context, defaultGistUrl, store),
                   child: const Text('Settings'),
                 ),
-                ShareMenu(
+                NoteMenu(
+                  notebook: const [],
+                  onOpen: (_) {},
                   note: Note.parse('note.md', 'text'),
-                  endpoint: defaultGistUrl,
-                  store: store,
-                  onFile: () {},
+                  sharing: NoteSharing(
+                    endpoint: defaultGistUrl,
+                    store: store,
+                    onFile: () {},
+                  ),
                 ),
               ],
             ),
@@ -91,13 +97,13 @@ void main() {
     await tester.pump();
     await tap(find.text('Remember token'));
     expect(await store.read(defaultGistUrl), 'sample');
-    await tap(find.byTooltip('Share a copy'));
+    await tap(find.byTooltip('Note actions'));
     await tap(find.text('Share via Gist'));
     expect(find.text('Using saved token'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     await tap(find.text('Cancel'));
     store.locked = true;
-    await tap(find.byTooltip('Share a copy'));
+    await tap(find.byTooltip('Note actions'));
     await tap(find.text('Share via Gist'));
     expect(find.byType(TextField), findsOneWidget);
     expect(

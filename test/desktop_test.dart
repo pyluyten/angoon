@@ -193,7 +193,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('lemonade.md'), findsOneWidget);
     expect(find.byTooltip('Show source'), findsNothing);
-    expect(find.byTooltip('Copy Markdown'), findsOneWidget);
+    expect(find.byTooltip('Copy Markdown'), findsNothing);
     const channel = MethodChannel('angoon/linux');
     final messenger = tester.binding.defaultBinaryMessenger;
     MethodCall? sent;
@@ -202,8 +202,9 @@ void main() {
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    await tester.tap(find.byTooltip('Share a copy'));
+    await tester.tap(find.byTooltip('Note actions'));
     await tester.pumpAndSettle();
+    expect(find.text('Copy Markdown'), findsOneWidget);
     expect(find.text('Share via Gist'), findsOneWidget);
     await tester.tap(find.text('Share .md file'));
     await tester.pumpAndSettle();

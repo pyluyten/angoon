@@ -114,7 +114,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Share a copy'));
+    await tester.tap(find.byTooltip('Note actions'));
     await tester.pumpAndSettle();
     expect(find.text('Copy text'), findsOneWidget);
     await tester.tap(find.text('Copy text'));
@@ -122,7 +122,7 @@ void main() {
     expect(requests.single, {'text': markdown});
     expect(find.text('Markdown copied to clipboard.'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Share a copy'));
+    await tester.tap(find.byTooltip('Note actions'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Share .md file'));
     await tester.pumpAndSettle();

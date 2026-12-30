@@ -1,3 +1,5 @@
+import 'package:angoon/note_menu.dart';
+
 import 'dart:convert';
 
 import 'package:angoon/gist.dart';
@@ -42,7 +44,12 @@ void main() {
                   },
                   child: const Text('Settings'),
                 ),
-                ShareMenu(note: note, endpoint: url, onFile: () {}),
+                NoteMenu(
+                  note: note,
+                  notebook: const [],
+                  onOpen: (_) {},
+                  sharing: NoteSharing(endpoint: url, onFile: () {}),
+                ),
               ],
             ),
           ),
@@ -61,7 +68,7 @@ void main() {
     await tester.enterText(find.byType(TextField), custom);
     await tap('Save');
     expect(url, custom);
-    await tester.tap(find.byTooltip('Share a copy'));
+    await tester.tap(find.byTooltip('Note actions'));
     await tester.pumpAndSettle();
     await tap('Share via Gist');
     expect(find.text(custom), findsOneWidget);

@@ -55,7 +55,7 @@ mixin NoteSelection<T extends StatefulWidget> on State<T> {
                   context: context,
                   barrierDismissible: false,
                   builder: (_) =>
-                      _EditTags(store, notebook, _marked.values.toList()),
+                      _EditTags(store.save, notebook, _marked.values.toList()),
                 );
                 if (!mounted || result == null) return;
                 cancelSelection();
@@ -172,16 +172,19 @@ class _DeleteNotesState extends State<_DeleteNotes> {
 
 Future<Note?> editNoteTags(
   BuildContext context,
-  NoteStore store,
+  Future<Note> Function(Note, String) save,
   Iterable<Note> notes,
   Note note,
 ) async {
   Note? result;
   final error = await showDialog<String>(
     context: context,
-    builder: (_) => _EditTags(store, notes.toList(), [
-      note,
-    ], onSaved: (updated) => result = updated),
+    builder: (_) => _EditTags(
+      save,
+      [...notes.where((n) => n.filename != note.filename), note],
+      [note],
+      onSaved: (updated) => result = updated,
+    ),
   );
   if (context.mounted && error != null && error.isNotEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
@@ -190,9 +193,9 @@ Future<Note?> editNoteTags(
 }
 
 class _EditTags extends StatefulWidget {
-  const _EditTags(this.store, this.notebook, this.selected, {this.onSaved});
+  const _EditTags(this.save, this.notebook, this.selected, {this.onSaved});
   final ValueChanged<Note>? onSaved;
-  final NoteStore store;
+  final Future<Note> Function(Note, String) save;
   final List<Note> notebook;
   final List<Note> selected;
 
@@ -253,7 +256,7 @@ class _EditTagsState extends State<_EditTags> {
       try {
         final updated = editTags(note, changes);
         if (updated == note.markdown) continue;
-        final result = await widget.store.save(note, updated);
+        final result = await widget.save(note, updated);
         widget.onSaved?.call(result);
         saved++;
       } catch (_) {

@@ -1,9 +1,33 @@
+import 'share_menu.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'notes.dart';
 import 'wiki_links.dart';
 
-enum _NoteAction { find, tags, backlinks, history, agenda }
+class NoteTools extends StatelessWidget {
+  const NoteTools({super.key, required this.onFind, required this.onTags});
+  final VoidCallback onFind, onTags;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        tooltip: 'Find in note',
+        icon: const Icon(Icons.search),
+        onPressed: onFind,
+      ),
+      IconButton(
+        tooltip: 'Tags',
+        icon: const Icon(Icons.label_outline),
+        onPressed: onTags,
+      ),
+    ],
+  );
+}
+
+enum _NoteAction { text, file, gist, copy, backlinks, history, agenda }
 
 class NoteMenu extends StatelessWidget {
   const NoteMenu({
@@ -11,8 +35,7 @@ class NoteMenu extends StatelessWidget {
     required this.note,
     required this.notebook,
     required this.onOpen,
-    this.onFind,
-    this.onTags,
+    this.sharing,
     this.onHistory,
     this.onAgenda,
   });
@@ -20,7 +43,8 @@ class NoteMenu extends StatelessWidget {
   final Note note;
   final Iterable<Note> notebook;
   final ValueChanged<Note> onOpen;
-  final VoidCallback? onFind, onTags, onHistory;
+  final NoteSharing? sharing;
+  final VoidCallback? onHistory;
   final VoidCallback? onAgenda;
 
   Future<void> showBacklinks(BuildContext context) async {
@@ -74,63 +98,38 @@ class NoteMenu extends StatelessWidget {
     tooltip: 'Note actions',
     icon: const Icon(Icons.more_vert),
     onSelected: (action) => switch (action) {
-      _NoteAction.find => onFind?.call(),
-      _NoteAction.tags => onTags?.call(),
+      _NoteAction.text => sharing?.onText?.call(),
+      _NoteAction.file => sharing?.onFile(),
+      _NoteAction.gist => sharing?.gist(context, note),
+      _NoteAction.copy => sharing?.onCopy?.call(),
       _NoteAction.backlinks => showBacklinks(context),
       _NoteAction.history => onHistory?.call(),
       _NoteAction.agenda => onAgenda?.call(),
     },
     itemBuilder: (_) => [
-      if (onFind != null)
-        const PopupMenuItem(
-          value: _NoteAction.find,
-          child: Row(
-            children: [
-              Icon(Icons.search),
-              SizedBox(width: 12),
-              Text('Find in note'),
-            ],
-          ),
-        ),
-      if (onTags != null)
-        const PopupMenuItem(
-          value: _NoteAction.tags,
-          child: Row(
-            children: [
-              Icon(Icons.label_outline),
-              SizedBox(width: 12),
-              Text('Tags'),
-            ],
-          ),
-        ),
-      const PopupMenuItem(
-        value: _NoteAction.backlinks,
-        child: Row(
-          children: [Icon(Icons.link), SizedBox(width: 12), Text('Backlinks')],
-        ),
-      ),
+      if (sharing case final share?) ...[
+        if (share.onText != null)
+          _item(_NoteAction.text, Icons.share_outlined, 'Share text'),
+        _item(_NoteAction.file, Icons.file_present_outlined, 'Share .md file'),
+        _item(_NoteAction.gist, Icons.cloud_upload_outlined, 'Share via Gist'),
+        if (share.onCopy != null)
+          _item(_NoteAction.copy, Icons.copy_outlined, share.copyLabel),
+        const PopupMenuDivider(),
+      ],
+      _item(_NoteAction.backlinks, Icons.link, 'Backlinks'),
       if (onHistory != null)
-        const PopupMenuItem(
-          value: _NoteAction.history,
-          child: Row(
-            children: [
-              Icon(Icons.history),
-              SizedBox(width: 12),
-              Text('History'),
-            ],
-          ),
-        ),
+        _item(_NoteAction.history, Icons.history, 'History'),
       if (onAgenda != null)
-        const PopupMenuItem(
-          value: _NoteAction.agenda,
-          child: Row(
-            children: [
-              Icon(Icons.event_outlined),
-              SizedBox(width: 12),
-              Text('Add to agenda'),
-            ],
-          ),
-        ),
+        _item(_NoteAction.agenda, Icons.event_outlined, 'Add to agenda'),
     ],
+  );
+
+  PopupMenuItem<_NoteAction> _item(
+    _NoteAction action,
+    IconData icon,
+    String label,
+  ) => PopupMenuItem(
+    value: action,
+    child: Row(children: [Icon(icon), const SizedBox(width: 12), Text(label)]),
   );
 }

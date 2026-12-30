@@ -1,3 +1,5 @@
+import 'note_menu.dart';
+import 'note_selection.dart';
 import 'desktop_shortcuts.dart';
 
 import 'dart:async';
@@ -187,6 +189,29 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
   TextSelection beforeFind = const TextSelection.collapsed(offset: 0);
   List<Match> matches = [];
   int current = 0;
+
+  Future<void> editTags() async {
+    final before = text.value;
+    final updated = await editNoteTags(
+      context,
+      (note, markdown) async => Note.parse(note.filename, markdown),
+      widget.notebook,
+      Note.parse(saved.filename, before.text),
+    );
+    if (!mounted || updated == null || text.text != before.text) return;
+    final markdown = updated.markdown;
+    final caret = before.selection.extentOffset;
+    final suffix = caret < 0 ? '' : before.text.substring(caret);
+    final offset = markdown.endsWith(suffix)
+        ? markdown.length - suffix.length
+        : caret.clamp(0, markdown.length);
+    text.value = TextEditingValue(
+      text: markdown,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+    focus.requestFocus();
+    await save();
+  }
 
   void startFind() {
     if (text.selection.isValid) beforeFind = text.selection;
@@ -545,11 +570,7 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
                 icon: const Icon(Icons.edit_outlined),
               )
             else ...[
-              IconButton(
-                tooltip: 'Find in note',
-                onPressed: startFind,
-                icon: const Icon(Icons.search),
-              ),
+              NoteTools(onFind: startFind, onTags: editTags),
               IconButton(
                 tooltip: 'Done',
                 onPressed: finish,

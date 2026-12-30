@@ -455,37 +455,31 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                   ),
                 ),
               ),
-              ShareMenu(
-                note: note,
-                endpoint: preferences.gistUrl,
-                store: preferences.gistStore,
-                onFile: () => share(note),
-              ),
-              IconButton(
-                tooltip: 'Copy Markdown',
-                icon: const Icon(Icons.copy_outlined, size: 20),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: note.markdown));
-                  if (mounted) message('Markdown copied');
-                },
-              ),
+              if (!loading && store != null)
+                NoteTools(
+                  onFind: () => edit(note, true),
+                  onTags: () async {
+                    final updated = await editNoteTags(
+                      context,
+                      store!.save,
+                      notes,
+                      note,
+                    );
+                    if (mounted && updated != null) await load();
+                  },
+                ),
               NoteMenu(
                 note: note,
                 notebook: notes,
-                onFind: loading || store == null
-                    ? null
-                    : () => edit(note, true),
-                onTags: loading || store == null
-                    ? null
-                    : () async {
-                        final updated = await editNoteTags(
-                          context,
-                          store!,
-                          notes,
-                          note,
-                        );
-                        if (mounted && updated != null) await load();
-                      },
+                sharing: NoteSharing(
+                  endpoint: preferences.gistUrl,
+                  store: preferences.gistStore,
+                  onFile: () => share(note),
+                  onCopy: () async {
+                    await Clipboard.setData(ClipboardData(text: note.markdown));
+                    if (mounted) message('Markdown copied');
+                  },
+                ),
                 onHistory: source == _Source.clone && !loading && store != null
                     ? () async {
                         final restored = await showNoteHistory(

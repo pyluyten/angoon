@@ -6,6 +6,36 @@ import 'package:material_ui/material_ui.dart';
 import 'editor_test.dart' show MemoryStore;
 
 void main() {
+  testWidgets('Find and Tags stay visible while Done replaces the menu', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    final note = Note.parse('test.md', '# Title\nBody');
+    await tester.pumpWidget(MaterialApp(home: Reader(note, store: store)));
+    for (final label in ['Find in note', 'Tags', 'Note actions']) {
+      expect(find.byTooltip(label), findsOneWidget);
+    }
+    await tester.tap(find.text('Body', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Note actions'), findsNothing);
+    expect(find.byTooltip('Find in note'), findsOneWidget);
+    expect(find.byTooltip('Done'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '# Title\nLatest draft');
+    await tester.tap(find.byTooltip('Tags'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'travel');
+    await tester.pump();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    final editor = tester.widget<TextField>(find.byType(TextField));
+    expect(editor.controller!.text, contains('#travel'));
+    expect(editor.controller!.text, endsWith('Latest draft'));
+    await tester.tap(find.byTooltip('Done'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Note actions'), findsOneWidget);
+    expect(store.entries[note.filename]!.markdown, contains('#travel'));
+    expect(store.entries[note.filename]!.markdown, endsWith('Latest draft'));
+  });
   testWidgets(
     'Find reveals a distant match and keeps it selected for editing',
     (tester) async {
@@ -13,9 +43,7 @@ void main() {
       final source = '# Hello\n${'Line\n' * 90}HELLO!';
       final note = Note.parse('test.md', source);
       await tester.pumpWidget(MaterialApp(home: Reader(note, store: store)));
-      await tester.tap(find.byTooltip('Note actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Find in note'));
+      await tester.tap(find.byTooltip('Find in note'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Find in note'),
@@ -55,9 +83,7 @@ void main() {
     final note = Note.parse('test.md', '# Title\nBody');
     await tester.pumpWidget(MaterialApp(home: Reader(note, store: store)));
     Future<void> open() async {
-      await tester.tap(find.byTooltip('Note actions'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Tags'));
+      await tester.tap(find.byTooltip('Tags'));
       await tester.pumpAndSettle();
     }
 

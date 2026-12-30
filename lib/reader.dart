@@ -210,33 +210,39 @@ class _ReaderState extends State<Reader> with WikiNavigation<Reader> {
               leading: history.isEmpty ? null : BackButton(onPressed: back),
               title: Text(note.filename),
               actions: [
-                if (Platform.isAndroid || Platform.isWindows)
-                  ShareMenu(
-                    note: note,
-                    endpoint: widget.gistUrl,
-                    store: widget.gistStore,
-                    onText: () => share(false),
-                    onFile: () => share(true),
-                    copyText: Platform.isWindows,
+                if (widget.store != null)
+                  NoteTools(
+                    onFind: () => edit(true),
+                    onTags: () async {
+                      final updated = await editNoteTags(
+                        context,
+                        widget.store!.save,
+                        notebook.values,
+                        note,
+                      );
+                      if (!mounted || updated == null) return;
+                      notebook[updated.filename] = updated;
+                      setState(() => note = updated);
+                      widget.onChange?.call();
+                    },
                   ),
                 NoteMenu(
                   note: note,
                   notebook: notebook.values,
-                  onFind: widget.store == null ? null : () => edit(true),
-                  onTags: widget.store == null
-                      ? null
-                      : () async {
-                          final updated = await editNoteTags(
-                            context,
-                            widget.store!,
-                            notebook.values,
-                            note,
-                          );
-                          if (!mounted || updated == null) return;
-                          notebook[updated.filename] = updated;
-                          setState(() => note = updated);
-                          widget.onChange?.call();
-                        },
+                  sharing: Platform.isAndroid || Platform.isWindows
+                      ? NoteSharing(
+                          endpoint: widget.gistUrl,
+                          store: widget.gistStore,
+                          onText: Platform.isAndroid
+                              ? () => share(false)
+                              : null,
+                          onFile: () => share(true),
+                          onCopy: Platform.isWindows
+                              ? () => share(false)
+                              : null,
+                          copyLabel: 'Copy text',
+                        )
+                      : null,
                   onHistory:
                       widget.historyEngine == null || widget.store == null
                       ? null
