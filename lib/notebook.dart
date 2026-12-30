@@ -1,3 +1,5 @@
+import 'desktop_shortcuts.dart';
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -162,118 +164,130 @@ class _NotebookState extends State<Notebook>
       builder: (context, snapshot) {
         final ready = snapshot.connectionState == ConnectionState.done;
         final preview = widget.previewNotes != null;
-        return Scaffold(
-          drawer: selecting || !ready
-              ? null
-              : MainMenu(
-                  graph: !snapshot.hasData
-                      ? null
-                      : () async {
-                          final note = await openGraph(
-                            context,
-                            snapshot.requireData,
-                          );
-                          if (mounted && note != null) {
-                            await openNote(note, snapshot.requireData);
-                          }
-                        },
-                  preferences: preferences,
-                  changed: changed,
-                  active: cloned ? books.active ?? legacyBook : localBook,
-                  books: {
-                    if (!preview || !cloned) localBook: () => switchBook(true),
-                    if (preview && cloned) legacyBook: () => switchBook(false),
-                    for (final name in books.names)
-                      name: () {
-                        books.select(name);
-                        showBook();
-                      },
-                  },
-                  repositories: books.names,
-                  assist: ready
-                      ? (name) => Navigator.push<bool>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ClonePage(
-                              books[name],
-                              existing: true,
-                              bookName: bookLabel(name),
-                            ),
-                          ),
-                        )
-                      : null,
-                  remove: ready ? removeBook : null,
-                  clone:
-                      ready &&
-                          !preview &&
-                          (Platform.isAndroid || Platform.isWindows)
-                      ? openClone
-                      : null,
-                ),
-          floatingActionButton:
-              !selecting && ready && snapshot.hasData && store != null
-              ? FloatingActionButton(
-                  heroTag: null,
-                  tooltip: 'New note',
-                  shape: const CircleBorder(),
-                  onPressed: () => create(snapshot.requireData),
-                  child: const Icon(Icons.add),
-                )
+        return DesktopShortcuts(
+          autofocus: true,
+          create: !selecting && ready && snapshot.hasData && store != null
+              ? () => create(snapshot.requireData)
               : null,
-          body: SafeArea(
-            child: Column(
-              children: [
-                if (selecting)
-                  selectionBar(store!, snapshot.requireData, cloned, refresh)
-                else
-                  NoteToolbar(
-                    syncPending: syncPending,
-                    search: search,
-                    onChanged: (_) => setState(() {}),
+          child: Scaffold(
+            drawer: selecting || !ready
+                ? null
+                : MainMenu(
+                    graph: !snapshot.hasData
+                        ? null
+                        : () async {
+                            final note = await openGraph(
+                              context,
+                              snapshot.requireData,
+                            );
+                            if (mounted && note != null) {
+                              await openNote(note, snapshot.requireData);
+                            }
+                          },
                     preferences: preferences,
                     changed: changed,
-                    sync:
+                    active: cloned ? books.active ?? legacyBook : localBook,
+                    books: {
+                      if (!preview || !cloned)
+                        localBook: () => switchBook(true),
+                      if (preview && cloned)
+                        legacyBook: () => switchBook(false),
+                      for (final name in books.names)
+                        name: () {
+                          books.select(name);
+                          showBook();
+                        },
+                    },
+                    repositories: books.names,
+                    assist: ready
+                        ? (name) => Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ClonePage(
+                                books[name],
+                                existing: true,
+                                bookName: bookLabel(name),
+                              ),
+                            ),
+                          )
+                        : null,
+                    remove: ready ? removeBook : null,
+                    clone:
                         ready &&
-                            cloned &&
-                            (!preview || widget.previewSync != null)
-                        ? () async {
-                            await openSync(widget.previewSync ?? books.current);
-                            refresh();
-                          }
+                            !preview &&
+                            (Platform.isAndroid || Platform.isWindows)
+                        ? openClone
                         : null,
                   ),
-                Expanded(
-                  child: Builder(
-                    builder: (context) {
-                      if (snapshot.hasError) {
-                        return const Center(
-                          child: Text('Could not load notes.'),
+            floatingActionButton:
+                !selecting && ready && snapshot.hasData && store != null
+                ? FloatingActionButton(
+                    heroTag: null,
+                    tooltip: 'New note',
+                    shape: const CircleBorder(),
+                    onPressed: () => create(snapshot.requireData),
+                    child: const Icon(Icons.add),
+                  )
+                : null,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  if (selecting)
+                    selectionBar(store!, snapshot.requireData, cloned, refresh)
+                  else
+                    NoteToolbar(
+                      syncPending: syncPending,
+                      search: search,
+                      onChanged: (_) => setState(() {}),
+                      preferences: preferences,
+                      changed: changed,
+                      sync:
+                          ready &&
+                              cloned &&
+                              (!preview || widget.previewSync != null)
+                          ? () async {
+                              await openSync(
+                                widget.previewSync ?? books.current,
+                              );
+                              refresh();
+                            }
+                          : null,
+                    ),
+                  Expanded(
+                    child: Builder(
+                      builder: (context) {
+                        if (snapshot.hasError) {
+                          return const Center(
+                            child: Text('Could not load notes.'),
+                          );
+                        }
+                        if (!ready || !snapshot.hasData) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        final results =
+                            snapshot.requireData
+                                .where((note) => note.matches(search.text))
+                                .toList()
+                              ..sort(preferences.order.compare);
+                        return NoteResults(
+                          lastCommitSeconds: lastCommitSeconds,
+                          label: bookLabel(
+                            cloned ? books.active ?? legacyBook : localBook,
+                          ),
+                          results: results,
+                          preferences: preferences,
+                          selecting: selecting,
+                          marked: marked,
+                          onTap: (note) => openNote(note, snapshot.requireData),
+                          onLongPress: store == null ? null : toggleNote,
                         );
-                      }
-                      if (!ready || !snapshot.hasData) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      final results =
-                          snapshot.requireData
-                              .where((note) => note.matches(search.text))
-                              .toList()
-                            ..sort(preferences.order.compare);
-                      return NoteResults(
-                        lastCommitSeconds: lastCommitSeconds,
-                        label: bookLabel(
-                          cloned ? books.active ?? legacyBook : localBook,
-                        ),
-                        results: results,
-                        preferences: preferences,
-                        selecting: selecting,
-                        marked: marked,
-                        onTap: (note) => openNote(note, snapshot.requireData),
-                        onLongPress: store == null ? null : toggleNote,
-                      );
-                    },
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );

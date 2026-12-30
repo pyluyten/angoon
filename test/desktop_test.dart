@@ -156,9 +156,15 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: DesktopNotebook(engine: _EmptyEngine(), environment: const {}),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+    await tester.pumpAndSettle();
+    expect(find.text('Keyboard shortcuts'), findsOneWidget);
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(find.byType(ListTile), findsNWidgets(5));
     expect(find.text('ideas.md'), findsNothing);
@@ -166,8 +172,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ideas.md'), findsOneWidget);
     expect(find.byType(Table), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
+    expect(find.text('ideas.md'), findsNothing);
     await tester.tap(find.byTooltip('Grid view'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'honey');

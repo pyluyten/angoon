@@ -1,3 +1,5 @@
+import 'desktop_shortcuts.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -18,16 +20,44 @@ Future<Note?> editNote(
   Iterable<Note> notebook, [
   Note? existing,
   bool find = false,
+  int? offset,
+  VoidCallback? onClose,
 ]) async {
-  final note =
-      existing ??
-      await showDialog<Note>(context: context, builder: (_) => _NewNote(store));
-  if (note == null || !context.mounted) return null;
-  return Navigator.of(context, rootNavigator: true).push<Note>(
-    MaterialPageRoute(
-      builder: (_) => NoteEditor(store, note, notebook: notebook, find: find),
-    ),
-  );
+  Note? last;
+  var current = existing;
+  while (true) {
+    if (!context.mounted) break;
+    final note =
+        current ??
+        await showDialog<Note>(
+          context: context,
+          builder: (_) => _NewNote(store),
+        );
+    if (note == null || !context.mounted) break;
+    var createNext = false;
+    last = await Navigator.of(context, rootNavigator: true).push<Note>(
+      MaterialPageRoute(
+        builder: (_) => NoteEditor(
+          store,
+          note,
+          notebook: notebook,
+          find: find,
+          offset: offset,
+          onClose: onClose,
+          onNew: () => createNext = true,
+        ),
+      ),
+    );
+    if (!createNext || last == null) break;
+    notebook = [
+      ...notebook.where((item) => item.filename != last!.filename),
+      last,
+    ];
+    current = null;
+    find = false;
+    offset = null;
+  }
+  return last;
 }
 
 class _NewNote extends StatefulWidget {
@@ -123,7 +153,12 @@ class NoteEditor extends StatefulWidget {
     super.key,
     this.notebook = const [],
     this.find = false,
+    this.onNew,
+    this.onClose,
+    this.offset,
   });
+  final int? offset;
+  final VoidCallback? onNew, onClose;
   final bool find;
   final Iterable<Note> notebook;
   final NoteStore store;
@@ -402,6 +437,9 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.offset case final offset?) {
+      text.selection = TextSelection.collapsed(offset: offset);
+    }
   }
 
   @override
@@ -451,160 +489,171 @@ class _EditorState extends State<NoteEditor> with WidgetsBindingObserver {
     } finally {
       if (mounted) {
         setState(() => saving = false);
-        if (closing) Navigator.pop(context, saved);
+        if (closing) {
+          afterSave?.call();
+          Navigator.pop(context, saved);
+        }
       }
     }
   }
 
-  void finish() {
+  VoidCallback? afterSave;
+  void finish([VoidCallback? next]) {
+    if (closing) return;
+    afterSave = next;
     closing = true;
     save();
   }
 
   @override
-  Widget build(BuildContext context) => PopScope<Note>(
-    canPop: false,
-    onPopInvokedWithResult: (done, _) {
-      if (!done) finding ? stopFind() : finish();
-    },
-    child: Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: finding ? stopFind : finish),
-        titleSpacing: finding ? 0 : null,
-        title: finding
-            ? findBar()
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(saved.filename, overflow: TextOverflow.ellipsis),
-                  Text(
-                    error != null
-                        ? 'Unsaved'
-                        : pending != null
-                        ? 'Pending changes'
-                        : saving
-                        ? 'Saving…'
-                        : 'Saved on this device',
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                ],
+  Widget build(BuildContext context) => DesktopShortcuts(
+    save: save,
+    close: () => finish(widget.onClose),
+    create: widget.onNew == null ? null : () => finish(widget.onNew),
+    child: PopScope<Note>(
+      canPop: false,
+      onPopInvokedWithResult: (done, _) {
+        if (!done) finding ? stopFind() : finish();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: BackButton(onPressed: finding ? stopFind : finish),
+          titleSpacing: finding ? 0 : null,
+          title: finding
+              ? findBar()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(saved.filename, overflow: TextOverflow.ellipsis),
+                    Text(
+                      error != null
+                          ? 'Unsaved'
+                          : pending != null
+                          ? 'Pending changes'
+                          : saving
+                          ? 'Saving…'
+                          : 'Saved on this device',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+          actions: [
+            if (finding)
+              IconButton(
+                tooltip: 'Edit here',
+                onPressed: stopFind,
+                icon: const Icon(Icons.edit_outlined),
+              )
+            else ...[
+              IconButton(
+                tooltip: 'Find in note',
+                onPressed: startFind,
+                icon: const Icon(Icons.search),
               ),
-        actions: [
-          if (finding)
-            IconButton(
-              tooltip: 'Edit here',
-              onPressed: stopFind,
-              icon: const Icon(Icons.edit_outlined),
-            )
-          else ...[
-            IconButton(
-              tooltip: 'Find in note',
-              onPressed: startFind,
-              icon: const Icon(Icons.search),
-            ),
-            IconButton(
-              tooltip: 'Done',
-              onPressed: finish,
-              icon: const Icon(Icons.check),
-            ),
+              IconButton(
+                tooltip: 'Done',
+                onPressed: finish,
+                icon: const Icon(Icons.check),
+              ),
+            ],
           ],
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (error != null)
-              MaterialBanner(
-                content: Text(error!),
-                actions: [
-                  TextButton(
-                    onPressed: () =>
-                        Clipboard.setData(ClipboardData(text: text.text)),
-                    child: const Text('Copy'),
-                  ),
-                  TextButton(onPressed: save, child: const Text('Try again')),
-                  TextButton(
-                    onPressed: () async {
-                      final discard = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('Discard unsaved changes?'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text('Keep writing'),
-                            ),
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('Discard'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (discard == true && context.mounted) {
-                        Navigator.pop(context, saved);
-                      }
-                    },
-                    child: const Text('Exit'),
-                  ),
-                ],
-              ),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 780),
-                  child: Actions(
-                    actions: {
-                      PasteTextIntent: CallbackAction<PasteTextIntent>(
-                        onInvoke: (_) => paste(),
-                      ),
-                    },
-                    child: TextField(
-                      contextMenuBuilder: contextMenu,
-                      contentInsertionConfiguration: Platform.isAndroid
-                          ? ContentInsertionConfiguration(
-                              allowedMimeTypes: const [
-                                'image/png',
-                                'image/jpeg',
-                                'image/webp',
-                                'image/gif',
-                              ],
-                              onContentInserted: (content) {
-                                if (content.data != null) {
-                                  paste(inserted: content.data);
-                                }
-                              },
-                            )
-                          : null,
-                      controller: text,
-                      focusNode: focus,
-                      autofocus: !finding,
-                      onTap: finding ? stopFind : null,
-                      expands: true,
-                      minLines: null,
-                      maxLines: null,
-                      textAlignVertical: TextAlignVertical.top,
-                      keyboardType: TextInputType.multiline,
-                      textCapitalization: TextCapitalization.sentences,
-                      smartQuotesType: SmartQuotesType.disabled,
-                      smartDashesType: SmartDashesType.disabled,
-                      style: Theme.of(context).textTheme.bodyLarge
-                          ?.copyWith(height: 1.55),
-                      decoration: const InputDecoration(
-                        contentPadding: EdgeInsets.all(20),
-                        border: InputBorder.none,
-                        hintText: 'Write your note in Markdown…',
-                      ),
-                      onChanged: (value) {
-                        if (finding) stopFind();
-                        scheduleSave(value);
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              if (error != null)
+                MaterialBanner(
+                  content: Text(error!),
+                  actions: [
+                    TextButton(
+                      onPressed: () =>
+                          Clipboard.setData(ClipboardData(text: text.text)),
+                      child: const Text('Copy'),
+                    ),
+                    TextButton(onPressed: save, child: const Text('Try again')),
+                    TextButton(
+                      onPressed: () async {
+                        final discard = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Discard unsaved changes?'),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Keep writing'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Discard'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (discard == true && context.mounted) {
+                          Navigator.pop(context, saved);
+                        }
                       },
+                      child: const Text('Exit'),
+                    ),
+                  ],
+                ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 780),
+                    child: Actions(
+                      actions: {
+                        PasteTextIntent: CallbackAction<PasteTextIntent>(
+                          onInvoke: (_) => paste(),
+                        ),
+                      },
+                      child: TextField(
+                        contextMenuBuilder: contextMenu,
+                        contentInsertionConfiguration: Platform.isAndroid
+                            ? ContentInsertionConfiguration(
+                                allowedMimeTypes: const [
+                                  'image/png',
+                                  'image/jpeg',
+                                  'image/webp',
+                                  'image/gif',
+                                ],
+                                onContentInserted: (content) {
+                                  if (content.data != null) {
+                                    paste(inserted: content.data);
+                                  }
+                                },
+                              )
+                            : null,
+                        controller: text,
+                        focusNode: focus,
+                        autofocus: !finding,
+                        onTap: finding ? stopFind : null,
+                        expands: true,
+                        minLines: null,
+                        maxLines: null,
+                        textAlignVertical: TextAlignVertical.top,
+                        keyboardType: TextInputType.multiline,
+                        textCapitalization: TextCapitalization.sentences,
+                        smartQuotesType: SmartQuotesType.disabled,
+                        smartDashesType: SmartDashesType.disabled,
+                        style: Theme.of(context).textTheme.bodyLarge
+                            ?.copyWith(height: 1.55),
+                        decoration: const InputDecoration(
+                          contentPadding: EdgeInsets.all(20),
+                          border: InputBorder.none,
+                          hintText: 'Write your note in Markdown…',
+                        ),
+                        onChanged: (value) {
+                          if (finding) stopFind();
+                          scheduleSave(value);
+                        },
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

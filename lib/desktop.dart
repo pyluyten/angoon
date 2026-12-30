@@ -1,3 +1,4 @@
+import 'desktop_shortcuts.dart';
 import 'share_menu.dart';
 import 'editor.dart';
 
@@ -59,14 +60,25 @@ class _DesktopNotebookState extends State<DesktopNotebook>
   _Source source = _Source.samples;
   late final books = Repositories(engine);
   NoteStore? store;
-  Future<void> edit([Note? note, bool find = false]) async {
-    final result = await editNote(context, store!, notes, note, find);
+  Future<void> edit([Note? note, bool find = false, int? offset]) async {
+    var closed = false;
+    final result = await editNote(
+      context,
+      store!,
+      notes,
+      note,
+      find,
+      offset,
+      () => closed = true,
+    );
     if (!mounted) return;
     if (result != null) {
-      if (note == null) history.clear();
+      if (closed || result.filename != note?.filename) history.clear();
       selected = result.filename;
-      if (note == null && !result.matches(search.text)) search.clear();
-      reading = true;
+      if (result.filename != note?.filename && !result.matches(search.text)) {
+        search.clear();
+      }
+      reading = !closed;
     }
     await load();
   }
@@ -253,103 +265,115 @@ class _DesktopNotebookState extends State<DesktopNotebook>
         ? notes.where((n) => n.filename == selected).firstOrNull
         : results.firstOrNull;
     final showList = selecting || !reading || note == null;
-    return CallbackShortcuts(
-      bindings: selecting
-          ? {const SingleActivator(LogicalKeyboardKey.escape): cancelSelection}
-          : {
-              const SingleActivator(
-                LogicalKeyboardKey.keyF,
-                control: true,
-              ): () {
-                if (!showList && store != null && !loading) {
-                  edit(note, true);
-                  return;
-                }
-                setState(() {
-                  reading = false;
-                });
-                focus.requestFocus();
-                search.selection = TextSelection(
-                  baseOffset: 0,
-                  extentOffset: search.text.length,
-                );
+    return DesktopShortcuts(
+      create: !loading && !selecting && store != null ? () => edit() : null,
+      close: showList
+          ? null
+          : () => setState(() {
+              history.clear();
+              reading = false;
+            }),
+      child: CallbackShortcuts(
+        bindings: selecting
+            ? {
+                const SingleActivator(LogicalKeyboardKey.escape):
+                    cancelSelection,
+              }
+            : {
+                const SingleActivator(
+                  LogicalKeyboardKey.keyF,
+                  control: true,
+                ): () {
+                  if (!showList && store != null && !loading) {
+                    edit(note, true);
+                    return;
+                  }
+                  setState(() {
+                    reading = false;
+                  });
+                  focus.requestFocus();
+                  search.selection = TextSelection(
+                    baseOffset: 0,
+                    extentOffset: search.text.length,
+                  );
+                },
+                const SingleActivator(LogicalKeyboardKey.escape): () {
+                  if (reading) {
+                    back();
+                    return;
+                  }
+                  search.clear();
+                  filter('');
+                  focus.unfocus();
+                },
               },
-              const SingleActivator(LogicalKeyboardKey.escape): () {
-                if (reading) {
-                  back();
-                  return;
-                }
-                search.clear();
-                filter('');
-                focus.unfocus();
-              },
-            },
-      child: Focus(
-        focusNode: shortcuts,
-        autofocus: true,
-        child: Scaffold(
-          drawer: selecting || !showList || loading
-              ? null
-              : MainMenu(
-                  graph: error != null
-                      ? null
-                      : () async {
-                          final note = await openGraph(context, notes);
-                          if (mounted && note != null) select(note);
+        child: Focus(
+          focusNode: shortcuts,
+          autofocus: true,
+          child: Scaffold(
+            drawer: selecting || !showList || loading
+                ? null
+                : MainMenu(
+                    graph: error != null
+                        ? null
+                        : () async {
+                            final note = await openGraph(context, notes);
+                            if (mounted && note != null) select(note);
+                          },
+                    preferences: preferences,
+                    changed: changed,
+                    active: switch (source) {
+                      _Source.samples => localBook,
+                      _Source.clone => books.active ?? legacyBook,
+                      _Source.folder => folder!.path,
+                    },
+                    books: {
+                      localBook: () => load(target: _Source.samples),
+                      for (final name in books.names)
+                        name: () {
+                          books.select(name);
+                          load(target: _Source.clone);
                         },
-                  preferences: preferences,
-                  changed: changed,
-                  active: switch (source) {
-                    _Source.samples => localBook,
-                    _Source.clone => books.active ?? legacyBook,
-                    _Source.folder => folder!.path,
-                  },
-                  books: {
-                    localBook: () => load(target: _Source.samples),
-                    for (final name in books.names)
-                      name: () {
-                        books.select(name);
-                        load(target: _Source.clone);
-                      },
-                    if (folder != null)
-                      folder!.path: () => load(target: _Source.folder),
-                  },
-                  repositories: books.names,
-                  assist: env['ANGOON_DEMO_URL'] == null
-                      ? (name) => Navigator.push<bool>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ClonePage(
-                              books[name],
-                              existing: true,
-                              laboratory: true,
-                              bookName: bookLabel(name),
+                      if (folder != null)
+                        folder!.path: () => load(target: _Source.folder),
+                    },
+                    repositories: books.names,
+                    assist: env['ANGOON_DEMO_URL'] == null
+                        ? (name) => Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ClonePage(
+                                books[name],
+                                existing: true,
+                                laboratory: true,
+                                bookName: bookLabel(name),
+                              ),
                             ),
-                          ),
-                        )
-                      : null,
-                  remove: removeBook,
-                  clone: clone != null && env['ANGOON_DEMO_URL'] != null
-                      ? null
-                      : openClone,
-                ),
-          floatingActionButton:
-              showList && !loading && !selecting && store != null
-              ? FloatingActionButton(
-                  heroTag: null,
-                  tooltip: 'New note',
-                  shape: const CircleBorder(),
-                  onPressed: () => edit(),
-                  child: const Icon(Icons.add),
-                )
-              : null,
-          body: SafeArea(
-            child: IndexedStack(
-              index: showList ? 0 : 1,
-              children: [
-                overview(context, results, note),
-                if (!showList) reader(context, note),
-              ],
+                          )
+                        : null,
+                    remove: removeBook,
+                    clone: clone != null && env['ANGOON_DEMO_URL'] != null
+                        ? null
+                        : openClone,
+                  ),
+            floatingActionButton:
+                showList && !loading && !selecting && store != null
+                ? FloatingActionButton(
+                    heroTag: null,
+                    tooltip: 'New note',
+                    shape: const CircleBorder(),
+                    onPressed: () => edit(),
+                    child: const Icon(Icons.add),
+                  )
+                : null,
+            body: SafeArea(
+              child: IndexedStack(
+                index: showList ? 0 : 1,
+                children: [
+                  overview(context, results, note),
+                  if (!showList) reader(context, note),
+                ],
+              ),
             ),
           ),
         ),
@@ -431,12 +455,6 @@ class _DesktopNotebookState extends State<DesktopNotebook>
                   ),
                 ),
               ),
-              if (!selecting && store != null)
-                IconButton(
-                  tooltip: 'Edit',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: loading ? null : () => edit(note),
-                ),
               ShareMenu(
                 note: note,
                 endpoint: preferences.gistUrl,
@@ -494,6 +512,9 @@ class _DesktopNotebookState extends State<DesktopNotebook>
             child: NoteContent(
               note,
               directory: store?.directory ?? folder,
+              onEdit: loading || store == null
+                  ? null
+                  : (offset) => edit(note, false, offset),
               onWiki: (target) => follow(note, target),
               onTag: (tag) {
                 history.clear();
@@ -509,14 +530,14 @@ class _DesktopNotebookState extends State<DesktopNotebook>
           child: Row(
             children: [
               Icon(
-                store == null ? Icons.lock_outline : Icons.edit_outlined,
+                store == null ? Icons.lock_outline : Icons.mouse_outlined,
                 size: 15,
                 color: colors.onSurfaceVariant,
               ),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  store == null ? 'Read only' : 'Local editing',
+                  store == null ? 'Read only' : 'Click to edit',
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
               ),

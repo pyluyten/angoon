@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 import 'dart:io';
 
 import 'package:angoon/note_store.dart';
@@ -33,6 +35,55 @@ class MemoryStore extends NoteStore {
 }
 
 void main() {
+  testWidgets('Desktop click, help, save, close and new note', (tester) async {
+    final store = MemoryStore();
+    final note = Note.parse('desk.md', '# Desk\n\nUnique paragraph');
+    store.entries[note.filename] = note;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.windows),
+        home: Notebook(previewNotes: [note], previewStore: store),
+      ),
+    );
+    Future<void> ctrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Desk'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Edit'), findsNothing);
+    final paragraph = find.text('Unique paragraph', findRichText: true);
+    await tester.tapAt(tester.getTopLeft(paragraph) + const Offset(2, 8));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byType(TextField))
+          .controller!
+          .selection
+          .baseOffset,
+      8,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+    await tester.pumpAndSettle();
+    expect(find.text('Ctrl+W'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Saved');
+    await ctrl(LogicalKeyboardKey.keyS);
+    expect(store.entries['desk.md']!.markdown, 'Saved');
+    await tester.enterText(find.byType(TextField), 'Closed');
+    await ctrl(LogicalKeyboardKey.keyW);
+    await tester.pumpAndSettle();
+    expect(store.entries['desk.md']!.markdown, 'Closed');
+    expect(find.byTooltip('New note'), findsOneWidget);
+    await ctrl(LogicalKeyboardKey.keyN);
+    await tester.pumpAndSettle();
+    expect(find.text('Create'), findsOneWidget);
+  });
   test('Timestamps and simple file names', () {
     expect(suggestedName(DateTime(2026, 1, 2, 3, 4, 5)), '2026-01-02_03-04-05');
     expect(filenameFor(' Été.md '), 'Été.md');
