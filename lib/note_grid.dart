@@ -41,6 +41,7 @@ class NoteResults extends StatelessWidget {
   const NoteResults({
     super.key,
     required this.label,
+    this.lastCommitSeconds,
     required this.results,
     required this.preferences,
     required this.selecting,
@@ -52,6 +53,7 @@ class NoteResults extends StatelessWidget {
   });
 
   final String label, emptyMessage;
+  final int? lastCommitSeconds;
   final List<Note> results;
   final ListPreferences preferences;
   final bool selecting;
@@ -64,13 +66,17 @@ class NoteResults extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final seconds = lastCommitSeconds;
+    final date = seconds == null || seconds.abs() > 8640000000000
+        ? ''
+        : '  ·  Last commit ${DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toString().substring(0, 16)}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
           child: Text(
-            '$label  ·  ${results.length} note${results.length == 1 ? '' : 's'}',
+            '$label  ·  ${results.length} note${results.length == 1 ? '' : 's'}$date',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: text.labelLarge?.copyWith(color: colors.primary),

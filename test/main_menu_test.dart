@@ -1,3 +1,5 @@
+import 'sync_test.dart' show FakeSync;
+
 import 'dart:io';
 
 import 'package:angoon/main.dart';
@@ -77,7 +79,7 @@ void main() {
         home: Notebook(
           previewSettings: settings,
           previewCloned: true,
-          previewSync: () async {},
+          previewSync: FakeSync(),
           previewNotes: [
             Note.parse(
               'a.md',

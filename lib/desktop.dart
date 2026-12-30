@@ -20,7 +20,7 @@ import 'list_preferences.dart';
 import 'main_menu.dart';
 import 'notes.dart';
 import 'reader.dart';
-import 'sync_page.dart';
+import 'notebook_sync.dart';
 
 enum _Source { samples, clone, folder }
 
@@ -39,7 +39,10 @@ class DesktopNotebook extends StatefulWidget {
 }
 
 class _DesktopNotebookState extends State<DesktopNotebook>
-    with NoteSelection<DesktopNotebook>, WikiNavigation<DesktopNotebook> {
+    with
+        NotebookSync<DesktopNotebook>,
+        NoteSelection<DesktopNotebook>,
+        WikiNavigation<DesktopNotebook> {
   late final env = widget.environment ?? Platform.environment;
   late final engine = widget.engine ?? LinuxGitEngine.fromEnvironment(env);
   late final preferences = widget.settings ?? ListPreferences();
@@ -134,6 +137,9 @@ class _DesktopNotebookState extends State<DesktopNotebook>
         _Source.clone when clone != null => NoteStore(clone!),
         _ => null,
       };
+      refreshSync(
+        source == _Source.clone && clone != null ? books.current : null,
+      );
       notes = switch (source) {
         _Source.samples => await (store?.read() ?? loadDemoNotes()),
         _Source.folder => await loadRepositoryNotes(folder!, skipHidden: true),
@@ -368,6 +374,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
           })
         else
           NoteToolbar(
+            syncPending: syncPending,
             search: search,
             focus: focus,
             onChanged: filter,
@@ -378,7 +385,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
             changed: changed,
             sync: source == _Source.clone && !loading
                 ? () async {
-                    await showSync(context, books.current);
+                    await openSync(books.current);
                     if (mounted) await load();
                   }
                 : null,
@@ -387,6 +394,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
           child: loading
               ? const Center(child: CircularProgressIndicator())
               : NoteResults(
+                  lastCommitSeconds: lastCommitSeconds,
                   controller: scroll,
                   label: label,
                   results: results,

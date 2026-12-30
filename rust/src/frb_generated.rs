@@ -551,11 +551,33 @@ impl SseDecode for Option<String> {
     }
 }
 
+impl SseDecode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<bool>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::git::HostCheck> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::git::HostCheck>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<i64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<i64>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -594,6 +616,7 @@ impl SseDecode for crate::api::git::SyncAction {
             1 => crate::api::git::SyncAction::Fetch,
             2 => crate::api::git::SyncAction::Commit,
             3 => crate::api::git::SyncAction::Go,
+            4 => crate::api::git::SyncAction::Probe,
             _ => unreachable!("Invalid variant for SyncAction: {}", inner),
         };
     }
@@ -607,12 +630,16 @@ impl SseDecode for crate::api::git::SyncStatus {
         let mut var_blocked = <bool>::sse_decode(deserializer);
         let mut var_ahead = <Option<u32>>::sse_decode(deserializer);
         let mut var_behind = <Option<u32>>::sse_decode(deserializer);
+        let mut var_lastCommitSeconds = <Option<i64>>::sse_decode(deserializer);
+        let mut var_remoteDiffers = <Option<bool>>::sse_decode(deserializer);
         return crate::api::git::SyncStatus {
             branch: var_branch,
             changes: var_changes,
             blocked: var_blocked,
             ahead: var_ahead,
             behind: var_behind,
+            last_commit_seconds: var_lastCommitSeconds,
+            remote_differs: var_remoteDiffers,
         };
     }
 }
@@ -825,6 +852,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::git::SyncAction {
             Self::Fetch => 1.into_dart(),
             Self::Commit => 2.into_dart(),
             Self::Go => 3.into_dart(),
+            Self::Probe => 4.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -846,6 +874,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::git::SyncStatus {
             self.blocked.into_into_dart().into_dart(),
             self.ahead.into_into_dart().into_dart(),
             self.behind.into_into_dart().into_dart(),
+            self.last_commit_seconds.into_into_dart().into_dart(),
+            self.remote_differs.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1021,12 +1051,32 @@ impl SseEncode for Option<String> {
     }
 }
 
+impl SseEncode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <bool>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::git::HostCheck> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::git::HostCheck>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<i64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <i64>::sse_encode(value, serializer);
         }
     }
 }
@@ -1058,6 +1108,7 @@ impl SseEncode for crate::api::git::SyncAction {
                 crate::api::git::SyncAction::Fetch => 1,
                 crate::api::git::SyncAction::Commit => 2,
                 crate::api::git::SyncAction::Go => 3,
+                crate::api::git::SyncAction::Probe => 4,
                 _ => {
                     unimplemented!("");
                 }
@@ -1075,6 +1126,8 @@ impl SseEncode for crate::api::git::SyncStatus {
         <bool>::sse_encode(self.blocked, serializer);
         <Option<u32>>::sse_encode(self.ahead, serializer);
         <Option<u32>>::sse_encode(self.behind, serializer);
+        <Option<i64>>::sse_encode(self.last_commit_seconds, serializer);
+        <Option<bool>>::sse_encode(self.remote_differs, serializer);
     }
 }
 

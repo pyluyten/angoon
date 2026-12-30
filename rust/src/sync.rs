@@ -97,6 +97,8 @@ pub(crate) fn status(repo: &Repository) -> Result<SyncStatus> {
         blocked,
         ahead: counts.map(|v| v.0 as u32),
         behind: counts.map(|v| v.1 as u32),
+        last_commit_seconds: Some(head.peel_to_commit()?.time().seconds()),
+        remote_differs: None,
     })
 }
 
@@ -109,7 +111,7 @@ pub(crate) fn run(
 ) -> Result<SyncStatus> {
     let repo = Repository::open(root.join("notes"))?;
     ensure!(!repo.is_bare(), "Repository has no working tree");
-    let initial = status(&repo)?;
+    let mut initial = status(&repo)?;
     if matches!(action, SyncAction::Inspect) {
         return Ok(initial);
     }
@@ -165,6 +167,23 @@ pub(crate) fn run(
     let pin =
         fs::read_to_string(root.join("hosts").join(endpoint)).context("Missing SSH fingerprint")?;
     let mut remote = repo.remote_anonymous(&url)?;
+    if matches!(action, SyncAction::Probe) {
+        // Read advertised refs only. A fetch would update origin and FETCH_HEAD.
+        let connection =
+            remote.connect_auth(git2::Direction::Fetch, Some(callbacks(pin, secret)), None)?;
+        let tip = connection
+            .list()?
+            .iter()
+            .find(|r| r.name() == local)
+            .context("Remote branch not found")?
+            .oid();
+        initial.remote_differs = Some(tip != old);
+        // A new remote commit may not exist in our object database yet.
+        let counts = repo.graph_ahead_behind(old, tip).ok();
+        initial.ahead = counts.map(|v| v.0 as u32);
+        initial.behind = counts.map(|v| v.1 as u32);
+        return Ok(initial);
+    }
     let mut fetch = FetchOptions::new();
     fetch.remote_callbacks(callbacks(pin.clone(), secret));
     remote.fetch(&[format!("+{local}:{tracking}")], Some(&mut fetch), None)?;
@@ -252,7 +271,14 @@ mod tests {
         let inspected = status(&repo).unwrap();
         assert!(!inspected.blocked);
         assert_eq!(inspected.changes.len(), 2);
-        let done = run(root.path(), SyncAction::Commit, &[], "Image", &inspected.changes).unwrap();
+        let done = run(
+            root.path(),
+            SyncAction::Commit,
+            &[],
+            "Image",
+            &inspected.changes,
+        )
+        .unwrap();
         assert!(done.changes.is_empty());
         fs::write(dir.join("other.txt"), "not a note").unwrap();
         assert!(status(&repo).unwrap().blocked);

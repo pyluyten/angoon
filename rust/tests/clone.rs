@@ -124,6 +124,19 @@ fn loopback_ssh() {
             changes,
         )
     };
+    let startup = sync(SyncAction::Probe, vec![]).unwrap();
+    assert_eq!(startup.remote_differs, Some(false));
+    assert_eq!(
+        startup.last_commit_seconds,
+        Some(
+            repo.head()
+                .unwrap()
+                .peel_to_commit()
+                .unwrap()
+                .time()
+                .seconds()
+        )
+    );
     assert_eq!(sync(SyncAction::Fetch, vec![]).unwrap().behind, Some(0));
     let parent = repo.head().unwrap().peel_to_commit().unwrap();
     fs::write(fixture.join("test.md"), "# Distant").unwrap();
@@ -131,6 +144,13 @@ fn loopback_ssh() {
     let updated = repo.find_tree(index.write_tree().unwrap()).unwrap();
     repo.commit(Some("HEAD"), &sig, &sig, "remote", &updated, &[&parent])
         .unwrap();
+    let fetch_head = root.join("notes/.git/FETCH_HEAD");
+    let before = fs::read(&fetch_head).unwrap();
+    let probe = sync(SyncAction::Probe, vec![]).unwrap();
+    assert_eq!(probe.remote_differs, Some(true));
+    assert_eq!(probe.behind, None);
+    assert_eq!(fs::read(fetch_head).unwrap(), before);
+    assert_eq!(sync(SyncAction::Inspect, vec![]).unwrap().behind, Some(0));
     assert_eq!(sync(SyncAction::Fetch, vec![]).unwrap().behind, Some(1));
     let local = root.join("notes/test.md");
     assert_eq!(fs::read_to_string(&local).unwrap(), "# Bonjour");
@@ -180,6 +200,9 @@ fn loopback_ssh() {
     fs::rename(root.join("notes"), root.join("first")).unwrap();
     drop(first);
     let _second = start(2);
-    assert!(attempt(None).unwrap_err().to_string().contains("has changed"));
+    assert!(attempt(None)
+        .unwrap_err()
+        .to_string()
+        .contains("has changed"));
     assert!(!root.join("notes").exists());
 }

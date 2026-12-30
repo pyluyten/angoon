@@ -31,6 +31,7 @@ class NoteToolbar extends StatelessWidget {
     required this.preferences,
     required this.changed,
     this.sync,
+    this.syncPending = false,
     this.focus,
     this.onSubmit,
   });
@@ -39,6 +40,7 @@ class NoteToolbar extends StatelessWidget {
   final ListPreferences preferences;
   final VoidCallback changed;
   final VoidCallback? sync;
+  final bool syncPending;
   final FocusNode? focus;
   final ValueChanged<String>? onSubmit;
   @override
@@ -121,7 +123,19 @@ class NoteToolbar extends StatelessWidget {
             ),
           ),
           if (sync != null)
-            TextButton(onPressed: sync, child: const Text('Sync')),
+            if (syncPending)
+              Tooltip(
+                message: 'Changes to sync',
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: sync,
+                  child: const Text('Sync'),
+                ),
+              )
+            else
+              TextButton(onPressed: sync, child: const Text('Sync')),
         ],
       ),
     );

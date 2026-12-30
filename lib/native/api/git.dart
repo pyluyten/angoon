@@ -288,7 +288,7 @@ class RevisionContent {
           lines == other.lines;
 }
 
-enum SyncAction { inspect, fetch, commit, go }
+enum SyncAction { inspect, fetch, commit, go, probe }
 
 class SyncStatus {
   final String branch;
@@ -296,6 +296,8 @@ class SyncStatus {
   final bool blocked;
   final int? ahead;
   final int? behind;
+  final PlatformInt64? lastCommitSeconds;
+  final bool? remoteDiffers;
 
   const SyncStatus({
     required this.branch,
@@ -303,6 +305,8 @@ class SyncStatus {
     required this.blocked,
     this.ahead,
     this.behind,
+    this.lastCommitSeconds,
+    this.remoteDiffers,
   });
 
   @override
@@ -311,7 +315,9 @@ class SyncStatus {
       changes.hashCode ^
       blocked.hashCode ^
       ahead.hashCode ^
-      behind.hashCode;
+      behind.hashCode ^
+      lastCommitSeconds.hashCode ^
+      remoteDiffers.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -322,5 +328,7 @@ class SyncStatus {
           changes == other.changes &&
           blocked == other.blocked &&
           ahead == other.ahead &&
-          behind == other.behind;
+          behind == other.behind &&
+          lastCommitSeconds == other.lastCommitSeconds &&
+          remoteDiffers == other.remoteDiffers;
 }

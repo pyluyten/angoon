@@ -176,8 +176,14 @@ abstract class NativeGitEngine
   }) async {
     await _native;
     final path = await root;
+    // A background check must never create a new identity for a demo repository.
+    if (action == rust.SyncAction.probe && await publicKey() == null) {
+      throw StateError('No SSH identity available.');
+    }
     final secret =
-        action == rust.SyncAction.fetch || action == rust.SyncAction.go
+        action == rust.SyncAction.fetch ||
+            action == rust.SyncAction.go ||
+            action == rust.SyncAction.probe
         ? await unlock()
         : Uint8List(0);
     try {

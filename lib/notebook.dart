@@ -18,7 +18,7 @@ import 'list_preferences.dart';
 import 'main_menu.dart';
 import 'notes.dart';
 import 'reader.dart';
-import 'sync_page.dart';
+import 'notebook_sync.dart';
 
 class Notebook extends StatefulWidget {
   const Notebook({
@@ -33,12 +33,13 @@ class Notebook extends StatefulWidget {
   final List<Note>? previewNotes;
   final bool previewCloned;
   final ListPreferences? previewSettings;
-  final Future<void> Function()? previewSync;
+  final SyncEngine? previewSync;
   @override
   State<Notebook> createState() => _NotebookState();
 }
 
-class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
+class _NotebookState extends State<Notebook>
+    with NotebookSync<Notebook>, NoteSelection<Notebook> {
   late final ChannelGitEngine engine = Platform.isWindows
       ? WindowsGitEngine()
       : AndroidGitEngine();
@@ -87,11 +88,13 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
     final preview = widget.previewNotes;
     if (preview != null) {
       cloned = widget.previewCloned;
+      refreshSync(cloned ? widget.previewSync : null);
       store = widget.previewStore;
       return store == null ? preview : await store!.read();
     }
     final directory = await books.current.notebook();
     cloned = directory != null && !local;
+    refreshSync(cloned ? books.current : null);
     if (!Platform.isAndroid && !Platform.isWindows) return loadDemoNotes();
     store = cloned
         ? NoteStore(directory!)
@@ -224,6 +227,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                   selectionBar(store!, snapshot.requireData, cloned, refresh)
                 else
                   NoteToolbar(
+                    syncPending: syncPending,
                     search: search,
                     onChanged: (_) => setState(() {}),
                     preferences: preferences,
@@ -233,8 +237,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                             cloned &&
                             (!preview || widget.previewSync != null)
                         ? () async {
-                            await (widget.previewSync?.call() ??
-                                showSync(context, books.current));
+                            await openSync(widget.previewSync ?? books.current);
                             refresh();
                           }
                         : null,
@@ -256,6 +259,7 @@ class _NotebookState extends State<Notebook> with NoteSelection<Notebook> {
                               .toList()
                             ..sort(preferences.order.compare);
                       return NoteResults(
+                        lastCommitSeconds: lastCommitSeconds,
                         label: bookLabel(
                           cloned ? books.active ?? legacyBook : localBook,
                         ),

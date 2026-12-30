@@ -170,6 +170,8 @@ pub struct SyncStatus {
     pub blocked: bool,
     pub ahead: Option<u32>,
     pub behind: Option<u32>,
+    pub last_commit_seconds: Option<i64>,
+    pub remote_differs: Option<bool>,
 }
 
 pub enum SyncAction {
@@ -177,6 +179,7 @@ pub enum SyncAction {
     Fetch,
     Commit,
     Go,
+    Probe,
 }
 
 pub fn sync_notes(

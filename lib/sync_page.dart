@@ -5,15 +5,24 @@ import 'package:material_ui/material_ui.dart';
 import 'git_engine.dart';
 import 'native/api/git.dart' show SyncAction, SyncStatus;
 
-Future<void> showSync(BuildContext context, SyncEngine engine) async {
+Future<void> showSync(
+  BuildContext context,
+  SyncEngine engine, {
+  SyncStatus? initial,
+  VoidCallback? onFetched,
+}) async {
   await Navigator.push<void>(
     context,
-    MaterialPageRoute(builder: (_) => SyncPage(engine)),
+    MaterialPageRoute(
+      builder: (_) => SyncPage(engine, initial: initial, onFetched: onFetched),
+    ),
   );
 }
 
 class SyncPage extends StatefulWidget {
-  const SyncPage(this.engine, {super.key});
+  const SyncPage(this.engine, {super.key, this.initial, this.onFetched});
+  final VoidCallback? onFetched;
+  final SyncStatus? initial;
   final SyncEngine engine;
   @override
   State<SyncPage> createState() => _SyncPageState();
@@ -29,6 +38,7 @@ class _SyncPageState extends State<SyncPage> {
   @override
   void initState() {
     super.initState();
+    status = widget.initial;
     run(SyncAction.fetch);
   }
 
@@ -78,6 +88,7 @@ class _SyncPageState extends State<SyncPage> {
         result = 'Commit created on this device.';
       } else {
         checked = TimeOfDay.now();
+        widget.onFetched?.call();
         if (action == SyncAction.go) result = 'Sync complete.';
       }
     } catch (e) {
