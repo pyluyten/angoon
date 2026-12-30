@@ -24,7 +24,7 @@ class _MergePageState extends State<MergePage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Create merge commit?'),
         content: Text(
-          'Angoon will apply your choices and all non-conflicting changes to ${plan.branch}. Use GO to push the merge afterward.',
+          'Angoon will apply your choices and all non-conflicting changes to ${plan.branch}. Select Push changes afterward to send the merge.',
         ),
         actions: [
           TextButton(

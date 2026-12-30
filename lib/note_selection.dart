@@ -138,7 +138,7 @@ class _DeleteNotesState extends State<_DeleteNotes> {
               child: i == 0
                   ? Text(
                       widget.git
-                          ? 'Angoon will delete these files on this device. To sync the deletions, create a commit and tap GO in Sync.'
+                          ? 'Angoon will delete these files on this device. Open Sync to commit and synchronize the deletions.'
                           : 'This will permanently delete the files from this device.',
                     )
                   : Text(
