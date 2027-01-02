@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 
 import 'markdown_controller.dart';
+import 'markdown_syntax.dart';
 
 final _heading = RegExp(r'^ {0,3}(#{1,6})(?:[ \t]+|$)');
-final _underline = RegExp(r'^ {0,3}(=+|-+)\s*$');
 final _fence = RegExp(r'^ {0,3}(`{3,}|~{3,})(.*)$');
 final _item = RegExp(
   r'^(\s*(?:[-+*]|\d{1,9}[.)])[ \t]+)(?:\[([ xX])\](?:[ \t]+|$))?',
@@ -60,10 +60,10 @@ bool markdownShortcut(
     if (i + 1 == lines.length ||
         lines[i].trim().isEmpty ||
         _item.hasMatch(lines[i]) ||
-        _underline.hasMatch(lines[i])) {
+        editorHeadingUnderline.hasMatch(lines[i])) {
       return null;
     }
-    final underline = _underline.firstMatch(lines[i + 1])?[1];
+    final underline = editorHeadingUnderline.firstMatch(lines[i + 1])?[1];
     return underline == null
         ? null
         : underline.startsWith('=')
@@ -72,7 +72,9 @@ bool markdownShortcut(
   }
 
   final title =
-      _underline.hasMatch(line) && row > 0 && !_heading.hasMatch(lines[row - 1])
+      editorHeadingUnderline.hasMatch(line) &&
+          row > 0 &&
+          !_heading.hasMatch(lines[row - 1])
       ? row - 1
       : row;
   final level = heading(title);

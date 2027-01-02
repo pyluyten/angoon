@@ -1,5 +1,8 @@
 import 'package:markdown/markdown.dart' as md;
 
+// Reserve a single dash for a list item while typing in the editor.
+final editorHeadingUnderline = RegExp(r'^ {0,3}(=+|-{2,})\s*$');
+
 class WikiSyntax extends md.InlineSyntax {
   WikiSyntax() : super(r'\[\[([^\[\]\r\n]+)\]\]', startCharacter: 0x5b);
 

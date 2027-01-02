@@ -10,6 +10,8 @@ void main() {
     ) async {
       const source =
           '# Été 🌱\r\n- [x] **fait** et _suite_ ~~retiré~~\n'
+          '- first\n-\n- second\n- \n- third\n---\n'
+          'Plain\n-\nHeading\n--\n'
           'Lunch #cuisine\n'
           '> [lien](https://example.org) et `code`\n'
           '~~~dart\n**brut**\n~~~\n'
@@ -38,6 +40,14 @@ void main() {
         style('#cuisine')?.backgroundColor,
         Theme.of(context).colorScheme.primaryContainer,
       );
+      for (final item in ['first', 'second', 'third', 'Plain']) {
+        expect(
+          style(item)?.color,
+          isNot(Theme.of(context).colorScheme.primary),
+          reason: item,
+        );
+      }
+      expect(style('Heading')?.color, Theme.of(context).colorScheme.primary);
       expect(style('- [x] ')?.fontWeight, FontWeight.bold);
       expect(style('**fait**')?.fontWeight, FontWeight.bold);
       expect(style('_suite_')?.fontStyle, FontStyle.italic);

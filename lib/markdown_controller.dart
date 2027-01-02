@@ -127,7 +127,6 @@ class _Highlight {
 
   static final _fence = RegExp(r'^ {0,3}(`{3,}|~{3,})(.*)$');
   static final _title = RegExp(r'^ {0,3}#{1,6}(?:\s|$)');
-  static final _underline = RegExp(r'^ {0,3}(?:=+|-+)\s*$');
   static final _rule = RegExp(
     r'^ {0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$',
   );
@@ -248,7 +247,7 @@ class _Highlight {
         // Bound regex work on very long pasted lines with incomplete markup.
         add(line);
       } else if (_rule.hasMatch(line) ||
-          _underline.hasMatch(line) ||
+          editorHeadingUnderline.hasMatch(line) ||
           _table.hasMatch(line)) {
         add(line, marker);
       } else if (_definition.hasMatch(line)) {
@@ -262,7 +261,7 @@ class _Highlight {
         final content = line.substring(start);
         final title =
             _title.hasMatch(content) ||
-            _underline.hasMatch(next) ||
+            (list == null && editorHeadingUnderline.hasMatch(next)) ||
             (content.contains('|') && _table.hasMatch(next));
         inline(
           content,
