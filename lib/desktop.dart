@@ -134,7 +134,7 @@ class _DesktopNotebookState extends State<DesktopNotebook>
         source = target;
         search.clear();
         selected = switch (source) {
-          _Source.samples => 'ideas.md',
+          _Source.samples => 'Angoon basics.md',
           _Source.clone when env['ANGOON_DEMO_URL'] != null => 'welcome.md',
           _ => null,
         };

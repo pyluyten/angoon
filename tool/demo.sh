@@ -34,9 +34,9 @@ These notes come from a **real Git repository** cloned over SSH on this computer
 ## Things to try
 
 - [x] Verify the server fingerprint and clone the repository
-- [ ] Search for *honey* with **Ctrl + F**
-- [ ] View the Markdown source with the code button
-- [ ] Open another folder in read-only mode with **Ctrl + O**
+- [ ] Search for *binoculars* with **Ctrl + F**
+- [ ] Click a paragraph to edit its Markdown
+- [ ] Open **Graph view** from the main menu
 
 > Closing this session will stop the server and delete the clone.
 NOTE

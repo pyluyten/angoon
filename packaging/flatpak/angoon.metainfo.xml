@@ -15,5 +15,35 @@
   </description>
   <url type="homepage">https://github.com/pyluyten/angoon</url>
   <launchable type="desktop-id">io.github.pyluyten.Angoon.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Read Markdown notes with checklists, tables and wiki links</caption>
+      <image type="source" width="921" height="1081">https://github.com/user-attachments/assets/fcaeb23a-76da-4f1a-965f-a3eca7344e95</image>
+    </screenshot>
+    <screenshot>
+      <caption>Browse and search the notes in a notebook</caption>
+      <image type="source" width="921" height="1081">https://github.com/user-attachments/assets/30f38c24-c286-4be7-b356-cd541c0d843b</image>
+    </screenshot>
+    <screenshot>
+      <caption>Explore connections between notes in the graph view</caption>
+      <image type="source" width="921" height="1081">https://github.com/user-attachments/assets/057e4af0-67e2-41cc-8a43-b3ca3ef756a0</image>
+    </screenshot>
+    <screenshot>
+      <caption>Add or remove tags while reading a note</caption>
+      <image type="source" width="921" height="1081">https://github.com/user-attachments/assets/2888d3f7-d476-4f90-8cef-4d5e0a37d0b0</image>
+    </screenshot>
+    <screenshot>
+      <caption>Share a note or follow backlinks in dark mode</caption>
+      <image type="source" width="921" height="1081">https://github.com/user-attachments/assets/f5844cdc-1887-4cdf-85a0-a04f0ba228a7</image>
+    </screenshot>
+    <screenshot>
+      <caption>Clone a Git repository over SSH</caption>
+      <image type="source" width="921" height="1081">https://github.com/user-attachments/assets/6ab91536-ae53-4acd-8686-eb12c6e4fd0c</image>
+    </screenshot>
+    <screenshot>
+      <caption>Review local changes and remote commits before syncing</caption>
+      <image type="source" width="921" height="1081">https://github.com/user-attachments/assets/24f629f4-d70b-4750-8dfb-2398aabefee8</image>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
 </component>

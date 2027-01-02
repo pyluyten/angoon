@@ -167,21 +167,21 @@ void main() {
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(find.byType(ListTile), findsNWidgets(5));
-    expect(find.text('ideas.md'), findsNothing);
-    await tester.tap(find.text('Ideas for Angoon'));
+    expect(find.text('Angoon basics.md'), findsNothing);
+    await tester.tap(find.text('Angoon basics'));
     await tester.pumpAndSettle();
-    expect(find.text('ideas.md'), findsOneWidget);
+    expect(find.text('Angoon basics.md'), findsOneWidget);
     expect(find.byType(Table), findsOneWidget);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    expect(find.text('ideas.md'), findsNothing);
+    expect(find.text('Angoon basics.md'), findsNothing);
     await tester.tap(find.byTooltip('Grid view'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'honey');
+    await tester.enterText(find.byType(TextField), 'binoculars');
     await tester.pumpAndSettle();
-    expect(find.text('Ginger lemonade'), findsOneWidget);
+    expect(find.text('Tables and lists'), findsOneWidget);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
     for (final action in ['Open folder', 'Refresh (F5)', 'Mobile preview']) {
@@ -189,9 +189,9 @@ void main() {
     }
     tester.state<ScaffoldState>(find.byType(Scaffold).first).closeDrawer();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ginger lemonade'));
+    await tester.tap(find.text('Tables and lists'));
     await tester.pumpAndSettle();
-    expect(find.text('lemonade.md'), findsOneWidget);
+    expect(find.text('Tables and lists.md'), findsOneWidget);
     expect(find.byTooltip('Show source'), findsNothing);
     expect(find.byTooltip('Copy Markdown'), findsNothing);
     const channel = MethodChannel('angoon/linux');
@@ -209,8 +209,8 @@ void main() {
     await tester.tap(find.text('Share .md file'));
     await tester.pumpAndSettle();
     expect(sent?.method, 'share');
-    expect(sent?.arguments['filename'], 'lemonade.md');
-    expect(sent?.arguments['markdown'], contains('honey'));
+    expect(sent?.arguments['filename'], 'Tables and lists.md');
+    expect(sent?.arguments['markdown'], contains('Binoculars'));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Clear'), findsOneWidget);
@@ -222,9 +222,9 @@ void main() {
     tester.view.physicalSize = const Size(385, 700);
     await tester.pumpAndSettle();
     expect(find.byType(SelectableText), findsNothing);
-    await tester.tap(find.text('Walk along the canal'));
+    await tester.tap(find.text('Links and backlinks'));
     await tester.pumpAndSettle();
-    expect(find.text('canal.md'), findsOneWidget);
+    expect(find.text('Links and backlinks.md'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
