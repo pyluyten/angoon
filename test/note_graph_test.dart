@@ -1,6 +1,7 @@
 import 'package:angoon/note_graph.dart';
 import 'package:angoon/notebook.dart';
 import 'package:angoon/notes.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,6 +32,48 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: GraphPage([])));
     await t.pumpAndSettle();
     expect(find.text('No notes in this notebook.'), findsOneWidget);
+  });
+
+  testWidgets('Wheel and buttons share the full zoom range after fitting', (
+    t,
+  ) async {
+    final notes = List.generate(60, (i) => Note.parse('note$i.md', ''));
+    await t.pumpWidget(MaterialApp(home: GraphPage(notes)));
+    await t.pumpAndSettle();
+    final viewer = find.byType(InteractiveViewer);
+    final controller = t
+        .widget<InteractiveViewer>(viewer)
+        .transformationController!;
+    double scale() => controller.value.entry(0, 0);
+    final fit = scale();
+    expect(fit, lessThan(.5));
+    expect(find.text('note0'), findsNothing);
+
+    Future<void> wheel() async {
+      await t.sendEventToBinding(
+        PointerScrollEvent(
+          position: t.getCenter(viewer),
+          scrollDelta: const Offset(0, -120),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    for (var i = 0; i < 8; i++) {
+      await wheel();
+    }
+    expect(scale(), closeTo(4, .0001));
+    expect(find.text('note0'), findsOneWidget);
+    await t.tap(find.byTooltip('Fit graph'));
+    await t.pumpAndSettle();
+    expect(find.text('note0'), findsNothing);
+    await t.tap(find.byTooltip('Zoom in'));
+    await t.pumpAndSettle();
+    expect(scale(), closeTo(fit * 1.5, .0001));
+    for (var i = 0; i < 8; i++) {
+      await wheel();
+    }
+    expect(scale(), closeTo(4, .0001));
   });
 
   testWidgets('Open a filtered-out note from the graph and retain search', (

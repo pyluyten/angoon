@@ -140,7 +140,7 @@ class _GraphPageState extends State<GraphPage> {
         0,
         1,
       )
-      ..scaleByDouble(scale, scale, 1, 1);
+      ..scaleByDouble(scale, scale, scale, 1);
     updateDetail();
   }
 
@@ -155,7 +155,7 @@ class _GraphPageState extends State<GraphPage> {
     void reset() {
       view.value = Matrix4.identity()
         ..translateByDouble(offset.dx, offset.dy, 0, 1)
-        ..scaleByDouble(fit, fit, 1, 1);
+        ..scaleByDouble(fit, fit, fit, 1);
     }
 
     if (viewport != area) {
