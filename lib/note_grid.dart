@@ -1,6 +1,7 @@
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'git_date.dart';
 import 'list_preferences.dart';
 import 'markdown_syntax.dart';
 import 'notes.dart';
@@ -69,7 +70,7 @@ class NoteResults extends StatelessWidget {
     final seconds = lastCommitSeconds;
     final date = seconds == null || seconds.abs() > 8640000000000
         ? ''
-        : '  ·  Last commit ${DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toString().substring(0, 16)}';
+        : '  ·  Last commit ${formatGitDate(seconds)}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

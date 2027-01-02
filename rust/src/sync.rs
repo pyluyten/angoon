@@ -7,6 +7,14 @@ use git2::{
 };
 use std::{cell::Cell, fs, path::Path, rc::Rc};
 
+pub(crate) fn commit_signature() -> Result<git2::Signature<'static>> {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
+    let utc = git2::Time::new(seconds.try_into()?, 0);
+    Ok(git2::Signature::new("Angoon", "angoon@localhost", &utc)?)
+}
+
 fn callbacks<'a>(pin: String, secret: &'a [u8]) -> RemoteCallbacks<'a> {
     let verified = Rc::new(Cell::new(false));
     let checked = verified.clone();
@@ -137,7 +145,7 @@ pub(crate) fn run(
             }
         }
         let tree = repo.find_tree(index.write_tree()?)?;
-        let sig = git2::Signature::now("Angoon", "angoon@localhost")?;
+        let sig = commit_signature()?;
         repo.commit(
             Some("HEAD"),
             &sig,
@@ -280,6 +288,9 @@ mod tests {
         )
         .unwrap();
         assert!(done.changes.is_empty());
+        let head = repo.head().unwrap().peel_to_commit().unwrap();
+        assert_eq!(head.author().when().offset_minutes(), 0);
+        assert_eq!(head.committer().when().offset_minutes(), 0);
         fs::write(dir.join("other.txt"), "not a note").unwrap();
         assert!(status(&repo).unwrap().blocked);
     }

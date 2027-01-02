@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'git_date.dart';
 import 'git_engine.dart';
 import 'native/api/git.dart' show NoteRevision, RevisionContent;
 import 'note_store.dart';
@@ -142,12 +143,6 @@ class _HistoryState extends State<_HistoryPage> {
     }
   }
 
-  String date(NoteRevision version) {
-    if (version.seconds.abs() > 8640000000000) return 'Unknown date';
-    final local = DateTime.fromMillisecondsSinceEpoch(version.seconds * 1000);
-    return local.toString().substring(0, 16);
-  }
-
   Widget navigation(BuildContext context) {
     final position = dragging ?? index;
     final version = versions[position];
@@ -199,7 +194,7 @@ class _HistoryState extends State<_HistoryPage> {
             ),
           if (version != null) ...[
             Text(
-              '${date(version)} · ${version.id.substring(0, 7)}',
+              '${formatGitDate(version.seconds)} · ${version.id.substring(0, 7)}',
               style: Theme.of(context).textTheme.labelLarge,
             ),
             Text(

@@ -1,9 +1,9 @@
 use crate::{
     api::git::{ConflictFile, MergeChoice, MergePlan, SyncStatus},
-    sync::status,
+    sync::{commit_signature, status},
 };
 use anyhow::{ensure, Context, Result};
-use git2::{build::CheckoutBuilder, Index, IndexEntry, Repository, Signature};
+use git2::{build::CheckoutBuilder, Index, IndexEntry, Repository};
 use std::path::Path;
 
 fn version(
@@ -158,7 +158,7 @@ pub(crate) fn apply(
     let tree = repo.find_tree(index.write_tree_to(&repo)?)?;
     let local = repo.find_commit(local_id.parse()?)?;
     let remote = repo.find_commit(remote_id.parse()?)?;
-    let sig = Signature::now("Angoon", "angoon@localhost")?;
+    let sig = commit_signature()?;
     let id = repo.commit(
         None,
         &sig,
@@ -184,7 +184,7 @@ pub(crate) fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use git2::Oid;
+    use git2::{Oid, Signature};
 
     fn fixture(remote_path: &str) -> Result<tempfile::TempDir> {
         let root = tempfile::tempdir()?;
@@ -235,6 +235,8 @@ mod tests {
         let repo = Repository::open(root.path().join("notes"))?;
         let head = repo.head()?.peel_to_commit()?;
         assert_eq!(head.parent_count(), 2);
+        assert_eq!(head.author().when().offset_minutes(), 0);
+        assert_eq!(head.committer().when().offset_minutes(), 0);
         assert_eq!(head.parent_id(0)?.to_string(), plan.local_id);
         assert_eq!(head.parent_id(1)?.to_string(), plan.remote_id);
         Ok(())
