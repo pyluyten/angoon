@@ -104,7 +104,14 @@ void main() {
     for (final action in ['Grid view', 'Sort notes']) {
       expect(bounds.contains(t.getCenter(find.byTooltip(action))), isTrue);
     }
-    expect(bounds.contains(t.getCenter(find.text('Sync'))), isFalse);
+    final sync = t.getRect(
+      find.ancestor(
+        of: find.text('Sync'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    );
+    expect(sync.left - bounds.right, greaterThanOrEqualTo(8));
+    expect(t.view.physicalSize.width - sync.right, greaterThanOrEqualTo(8));
     await t.tap(find.byTooltip('Grid view'));
     await t.pumpAndSettle();
     expect(find.textContaining('☑ Done\n☐ Next'), findsOneWidget);

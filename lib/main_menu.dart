@@ -122,7 +122,8 @@ class NoteToolbar extends StatelessWidget {
               ),
             ),
           ),
-          if (sync != null)
+          if (sync != null) ...[
+            const SizedBox(width: 8),
             if (syncPending)
               Tooltip(
                 message: 'Changes to sync',
@@ -136,6 +137,8 @@ class NoteToolbar extends StatelessWidget {
               )
             else
               TextButton(onPressed: sync, child: const Text('Sync')),
+            const SizedBox(width: 8),
+          ],
         ],
       ),
     );
